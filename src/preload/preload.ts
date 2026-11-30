@@ -1,0 +1,22 @@
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
+
+contextBridge.exposeInMainWorld('pocketdesk', {
+  state: () => ipcRenderer.invoke('state'),
+  onState: (cb: (s: unknown) => void) => {
+    ipcRenderer.on('state', (_e, s) => cb(s));
+  },
+  shareDialog: () => ipcRenderer.invoke('share-dialog'),
+  shareFiles: (files: File[]) =>
+    ipcRenderer.invoke(
+      'share-paths',
+      files.map((f) => webUtils.getPathForFile(f)).filter(Boolean),
+    ),
+  unshare: (id: string) => ipcRenderer.invoke('unshare', id),
+  openReceived: () => ipcRenderer.invoke('open-received'),
+  setClipboardSync: (on: boolean) => ipcRenderer.invoke('set-clipboard-sync', on),
+  setAutoStart: (on: boolean) => ipcRenderer.invoke('set-auto-start', on),
+  setAddress: (a: string) => ipcRenderer.invoke('set-address', a),
+  regenToken: () => ipcRenderer.invoke('regen-token'),
+  askAccessibility: () => ipcRenderer.invoke('ask-accessibility'),
+  openExternal: (url: string) => ipcRenderer.invoke('open-external', url),
+});

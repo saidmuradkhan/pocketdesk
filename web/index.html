@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0d12" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="PocketDesk" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>PocketDesk</title>
+  </head>
+  <body>
+    <!-- Shown until the phone has a pairing token -->
+    <section id="pair" class="pair" hidden>
+      <img src="/icon-192.png" alt="" width="88" height="88" />
+      <h1>PocketDesk</h1>
+      <p>Open <b>PocketDesk</b> on your computer and scan its QR code with this phone's camera.</p>
+      <p class="muted small">Both devices must be on the same Wi-Fi network.</p>
+    </section>
+
+    <div id="app" hidden>
+      <header class="top">
+        <span id="dot" class="dot"></span>
+        <div class="title">
+          <strong id="host">Connecting…</strong>
+          <span id="status" class="muted small"></span>
+        </div>
+        <button id="deck-edit" class="icon-btn" aria-label="Edit buttons">
+          <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg>
+        </button>
+        <button id="rotate-btn" class="icon-btn" aria-label="Switch portrait / landscape">
+          <svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 13a9 9 0 0 0 6 7M21 11a9 9 0 0 0-6-7M15 4l2-1.5M9 20l-2 1.5"/></svg>
+        </button>
+        <button id="fs-btn" class="icon-btn" aria-label="Full screen">
+          <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        </button>
+        <button id="settings-btn" class="icon-btn" aria-label="Settings">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>
+        </button>
+      </header>
+
+      <main>
+        <!-- DECK -->
+        <section id="view-deck" class="view">
+          <div class="media-bar">
+            <button data-media="prev" aria-label="Previous">⏮</button>
+            <button data-media="play" aria-label="Play / pause">⏯</button>
+            <button data-media="next" aria-label="Next">⏭</button>
+            <button data-media="vol_down" aria-label="Volume down">🔉</button>
+            <button data-media="mute" aria-label="Mute">🔇</button>
+            <button data-media="vol_up" aria-label="Volume up">🔊</button>
+          </div>
+          <div id="deck" class="deck"></div>
+          <div id="deck-tools" class="deck-tools" hidden>
+            <button id="deck-add">＋ Add button</button>
+            <button id="deck-reset" class="ghost danger">Reset</button>
+            <button id="deck-done" class="ghost">✓ Done</button>
+          </div>
+        </section>
+
+        <!-- TOUCHPAD -->
+        <section id="view-pad" class="view pad-view" hidden>
+          <div class="keys-row" id="keys-row">
+            <button data-key="escape">Esc</button>
+            <button data-key="tab">Tab</button>
+            <button data-key="win" id="key-os">Win</button>
+            <button data-key="left">←</button>
+            <button data-key="up">↑</button>
+            <button data-key="down">↓</button>
+            <button data-key="right">→</button>
+            <button data-key="backspace">⌫</button>
+            <button data-key="enter">⏎</button>
+          </div>
+          <div id="pad" class="pad">
+            <span class="pad-hint">Move with one finger · tap to click<br />Two fingers: scroll · two-finger tap: right-click</span>
+          </div>
+          <div class="pad-buttons">
+            <button id="btn-left" aria-label="Left button (hold to drag)">L</button>
+            <button id="kbd-btn" aria-label="Keyboard">⌨️</button>
+            <button id="btn-right" aria-label="Right button">R</button>
+          </div>
+          <textarea id="kbd" class="kbd-input" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Keyboard input"></textarea>
+        </section>
+
+        <!-- STATS -->
+        <section id="view-stats" class="view" hidden>
+          <div id="stats" class="stats"><p class="muted center">Waiting for data…</p></div>
+        </section>
+
+        <!-- TRANSFER -->
+        <section id="view-transfer" class="view" hidden>
+          <div class="card">
+            <div class="card-head">
+              <h2>PC clipboard</h2>
+              <button id="clip-copy">Copy to phone</button>
+            </div>
+            <pre id="clip-pc" class="clip muted">Nothing copied on the PC yet</pre>
+          </div>
+          <div class="card">
+            <h2>Send text to PC</h2>
+            <textarea id="clip-text" rows="3" placeholder="Type or paste here…"></textarea>
+            <div class="row">
+              <button id="clip-paste" class="ghost">Paste</button>
+              <button id="clip-send">Copy to PC</button>
+              <button id="clip-type" class="ghost">Type it</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h2>Send files to PC</h2>
+              <label class="btn">Choose files<input id="file-input" type="file" multiple hidden /></label>
+            </div>
+            <ul id="uploads" class="list"></ul>
+          </div>
+          <div class="card">
+            <h2>Files from PC</h2>
+            <ul id="downloads" class="list"><li class="muted">Drop files on the PocketDesk window to see them here</li></ul>
+          </div>
+        </section>
+      </main>
+
+      <nav class="tabs">
+        <button data-tab="deck" class="active"><span>🎛️</span>Deck</button>
+        <button data-tab="pad"><span>🖱️</span>Touchpad</button>
+        <button data-tab="stats"><span>📈</span>Stats</button>
+        <button data-tab="transfer"><span>🔁</span>Transfer</button>
+      </nav>
+    </div>
+
+    <!-- Deck button editor -->
+    <dialog id="editor" class="sheet">
+      <form method="dialog" id="editor-form">
+        <h2 id="editor-title">Edit button</h2>
+        <div class="row">
+          <label class="grow">Label<input name="label" maxlength="40" required /></label>
+          <label class="emoji">Icon<input name="icon" maxlength="16" /></label>
+          <label class="color">Color<input name="color" type="color" /></label>
+        </div>
+        <label>Action
+          <select name="kind">
+            <option value="hotkey">Keyboard shortcut</option>
+            <option value="text">Type text</option>
+            <option value="url">Open website</option>
+            <option value="open">Open app / file</option>
+            <option value="media">Media key</option>
+          </select>
+        </label>
+        <label data-for="hotkey">Shortcut <span class="muted small">e.g. mod+shift+s, alt+f4, win+d (mod = Ctrl / ⌘)</span><input name="keys" autocapitalize="off" /></label>
+        <label data-for="text">Text<textarea name="text" rows="3"></textarea></label>
+        <label data-for="url">Address<input name="url" inputmode="url" autocapitalize="off" placeholder="https://…" /></label>
+        <label data-for="open">App name, path or link <span class="muted small">e.g. notepad, spotify:, Safari, C:\Games\game.exe</span><input name="target" autocapitalize="off" /></label>
+        <label data-for="media">Key
+          <select name="media">
+            <option value="play">Play / pause</option>
+            <option value="next">Next</option>
+            <option value="prev">Previous</option>
+            <option value="mute">Mute</option>
+            <option value="vol_up">Volume up</option>
+            <option value="vol_down">Volume down</option>
+          </select>
+        </label>
+        <div class="row">
+          <button value="delete" id="editor-delete" class="ghost danger" formnovalidate>Delete</button>
+          <button value="left" class="ghost" aria-label="Move left" formnovalidate>◀</button>
+          <button value="right" class="ghost" aria-label="Move right" formnovalidate>▶</button>
+          <span class="grow"></span>
+          <button value="cancel" class="ghost" formnovalidate>Cancel</button>
+          <button value="save">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Settings -->
+    <dialog id="settings" class="sheet">
+      <form method="dialog">
+        <h2>Settings</h2>
+        <label>Touchpad speed <input id="sens" type="range" min="0.5" max="4" step="0.1" /></label>
+        <label>Scroll speed <input id="scroll-sens" type="range" min="0.3" max="3" step="0.1" /></label>
+        <label class="check"><input id="haptics" type="checkbox" /> Vibrate on tap (Android)</label>
+        <label class="check"><input id="autofs" type="checkbox" /> Go full screen on first tap</label>
+        <p class="muted small">Tip: add this page to your home screen — it then always opens full screen, like an app.</p>
+        <div class="row">
+          <button value="forget" id="forget" class="ghost danger">Unpair this phone</button>
+          <span class="grow"></span>
+          <button value="close">Done</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

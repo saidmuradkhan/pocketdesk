@@ -1,0 +1,94 @@
+{
+  "name": "pocketdesk",
+  "productName": "PocketDesk",
+  "version": "0.1.0",
+  "description": "Turn your spare phone into a control deck for your computer: shortcut buttons, touchpad, live stats, clipboard and file transfer.",
+  "license": "MIT",
+  "author": "saidmuradkhan",
+  "homepage": "https://github.com/saidmuradkhan/pocketdesk",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/saidmuradkhan/pocketdesk.git"
+  },
+  "main": "dist/main/index.js",
+  "scripts": {
+    "build:web": "vite build",
+    "build:main": "tsc -p tsconfig.main.json",
+    "build": "npm run build:web && npm run build:main",
+    "start": "npm run build && electron .",
+    "dev:web": "vite",
+    "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p web/tsconfig.json --noEmit",
+    "icons": "node scripts/make-icons.mjs",
+    "dist": "npm run build && electron-builder",
+    "dist:win": "npm run build && electron-builder --win",
+    "dist:mac": "npm run build && electron-builder --mac"
+  },
+  "dependencies": {
+    "@jitsi/robotjs": "0.6.24",
+    "qrcode": "1.5.4",
+    "systeminformation": "5.33.30",
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/qrcode": "^1.5.6",
+    "@types/ws": "^8.18.2",
+    "electron": "45.5.0",
+    "electron-builder": "^26.18.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  },
+  "build": {
+    "appId": "io.github.pocketdesk",
+    "productName": "PocketDesk",
+    "npmRebuild": false,
+    "files": [
+      "dist/**",
+      "static/**",
+      "assets/**",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/@jitsi/robotjs/**"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "release"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.utilities",
+      "x64ArchFiles": "**/prebuilds/darwin-x64+arm64/**",
+      "extendInfo": {
+        "LSUIElement": false
+      }
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Utility"
+    }
+  },
+  "allowScripts": {
+    "@jitsi/robotjs@0.6.24": true,
+    "electron@45.5.0": true,
+    "electron-winstaller@5.4.0": true
+  }
+}

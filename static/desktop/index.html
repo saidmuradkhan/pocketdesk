@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'" />
+    <title>PocketDesk</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <img src="../../assets/icon.png" alt="" class="logo" />
+      <div>
+        <h1>PocketDesk</h1>
+        <p class="muted">Your phone, your PC's remote</p>
+      </div>
+      <span id="status" class="pill">Waiting for phone</span>
+    </header>
+
+    <section id="mac-perm" class="card warn" hidden>
+      <strong>Allow Accessibility access</strong>
+      <p>macOS needs this so PocketDesk can move the mouse and press keys.</p>
+      <button id="ask-perm">Open System Settings</button>
+    </section>
+
+    <section class="card pair">
+      <p class="step">Scan with your phone's camera</p>
+      <div class="qr-wrap"><img id="qr" alt="Pairing QR code" /></div>
+      <p class="muted small">Phone and computer must be on the same Wi-Fi.</p>
+      <code id="url"></code>
+      <div class="row">
+        <select id="address" title="Network address"></select>
+        <button id="regen" class="ghost" title="Disconnects all phones">New pairing code</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Send files to phone</h2>
+        <button id="share">Choose…</button>
+      </div>
+      <div id="drop" class="drop">or drop files here</div>
+      <ul id="shared" class="list"></ul>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Received from phone</h2>
+        <button id="open-received" class="ghost">Open folder</button>
+      </div>
+      <ul id="received" class="list"><li class="muted">Nothing yet</li></ul>
+    </section>
+
+    <section class="card settings">
+      <label><input type="checkbox" id="clip" /> Share PC clipboard with phone</label>
+      <label><input type="checkbox" id="autostart" /> Start PocketDesk when I log in</label>
+    </section>
+
+    <footer class="muted small">
+      Closing this window keeps PocketDesk running in the tray.
+      <a href="https://github.com/saidmuradkhan/pocketdesk" id="gh">Source on GitHub</a>
+    </footer>
+    <script src="app.js"></script>
+  </body>
+</html>
