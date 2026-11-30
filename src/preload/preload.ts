@@ -17,6 +17,8 @@ contextBridge.exposeInMainWorld('pocketdesk', {
   setAutoStart: (on: boolean) => ipcRenderer.invoke('set-auto-start', on),
   setAddress: (a: string) => ipcRenderer.invoke('set-address', a),
   regenToken: () => ipcRenderer.invoke('regen-token'),
+  setRemote: (on: boolean) => ipcRenderer.invoke('set-remote', on),
+  setRelayUrl: (url: string) => ipcRenderer.invoke('set-relay-url', url),
   askAccessibility: () => ipcRenderer.invoke('ask-accessibility'),
   openExternal: (url: string) => ipcRenderer.invoke('open-external', url),
 });

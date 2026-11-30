@@ -23,14 +23,43 @@
     </section>
 
     <section class="card pair">
-      <p class="step">Scan with your phone's camera</p>
-      <div class="qr-wrap"><img id="qr" alt="Pairing QR code" /></div>
-      <p class="muted small">Phone and computer must be on the same Wi-Fi.</p>
-      <code id="url"></code>
-      <div class="row">
-        <select id="address" title="Network address"></select>
-        <button id="regen" class="ghost" title="Disconnects all phones">New pairing code</button>
+      <div class="seg" role="tablist">
+        <button id="tab-lan" role="tab">Same Wi-Fi</button>
+        <button id="tab-net" role="tab">Anywhere</button>
       </div>
+
+      <div id="pane-lan" class="pane">
+        <p class="step">Scan with your phone's camera</p>
+        <div class="qr-wrap"><img id="qr" alt="Pairing QR code" /></div>
+        <p class="muted small">Phone and computer must be on the same Wi-Fi.</p>
+        <code id="url"></code>
+        <select id="address" title="Network address"></select>
+      </div>
+
+      <div id="pane-net" class="pane" hidden>
+        <div id="net-off" class="pane">
+          <p>Control this PC from anywhere: mobile data, the office, another city.</p>
+          <p class="muted small">Messages go through an encrypted relay. The relay passes them on but can't read them.</p>
+          <button id="net-enable">Turn on Anywhere access</button>
+          <p id="net-need-relay" class="muted small" hidden>Set a relay server below first.</p>
+        </div>
+        <div id="net-on" class="pane" hidden>
+          <p class="step">Scan with your phone's camera</p>
+          <div class="qr-wrap"><img id="net-qr" alt="Anywhere pairing QR code" /></div>
+          <p id="net-status" class="small"></p>
+          <code id="net-url"></code>
+          <button id="net-disable" class="ghost">Turn off Anywhere access</button>
+        </div>
+        <details class="relay">
+          <summary class="muted small">Relay server</summary>
+          <div class="row">
+            <input id="relay-url" type="url" placeholder="https://your-relay.workers.dev" spellcheck="false" />
+            <button id="relay-save" class="ghost">Save</button>
+          </div>
+        </details>
+      </div>
+
+      <button id="regen" class="ghost" title="Disconnects all phones">New pairing code</button>
     </section>
 
     <section class="card">

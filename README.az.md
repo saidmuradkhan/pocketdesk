@@ -22,7 +22,8 @@
 | 🖱️ **Touchpad** | Bir barmaqla hərəkət, toxunuşla klik, iki barmaqla toxunuş — sağ klik, iki barmaqla scroll, iki dəfə toxunub saxlamaqla sürükləmək. Esc/Tab/oxlar/Win/⌘ düymələri olan klaviatura. |
 | 📈 **Stats** | Canlı CPU (tarixçə ilə), RAM, GPU, temperatur, disk, şəbəkə sürəti, batareya və uptime. |
 | 🔁 **Transfer** | PC clipboard-unu telefona köçür, telefondan mətni PC clipboard-una göndər (və ya birbaşa yazdır), şəkil/faylları PC-yə yüklə, PC-nin paylaşdığı faylları yüklə. |
-| 🔒 **Məxfi** | Hər şey sənin Wi-Fi şəbəkəndə qalır. Hesab, bulud, izləmə yoxdur. Hər telefon QR koddakı gizli açarla qoşulur. |
+| 🌍 **Hər yerdən** | İstəsən, kompüteri mobil internetdən və ya başqa şəhərdən relay vasitəsilə idarə et. Mesajlar uçdan-uca şifrələnir, relay onları oxuya bilmir. |
+| 🔒 **Məxfi** | Wi-Fi-da heç nə şəbəkəndən çıxmır. Hesab, izləmə yoxdur. Hər telefon QR koddakı gizli açarla qoşulur. |
 
 ## Başlamaq
 
@@ -30,6 +31,7 @@
 2. PocketDesk QR kodlu pəncərə açır (həmçinin tray / menu bar-da işləyir).
 3. Telefonun kamerası ilə QR kodu oxut. Hazırdır.
 4. İstəsən, telefon brauzerində **Ana ekrana əlavə et** seç — app kimi açılacaq.
+5. Evdən kənardasan? Desktop pəncərəsində **Anywhere** tabını aç, yandır və o QR kodu bir dəfə oxut.
 
 > **Windows:** soruşanda firewall-da icazə ver (Private networks).
 > **macOS:** **Accessibility** icazəsi ver (System Settings → Privacy & Security). App hələ imzalanmayıb: ilk dəfə sağ klik → **Open**.
@@ -43,7 +45,19 @@ npm install
 npm start          # desktop app-i yığ və işə sal
 npm run dev:web    # telefon interfeysini canlı yenilənmə ilə aç
 npm run dist       # installer-ləri release/ qovluğuna yığ
+npm run relay:dev  # relay-i lokal işə sal (http://127.0.0.1:8787)
 ```
+
+### Öz relay-ini qur
+
+Relay kiçik bir [Cloudflare Worker](relay/src/index.ts)-dir, şəxsi istifadə üçün pulsuz plan kifayətdir.
+
+```bash
+npx wrangler login     # bir dəfə, brauzerdə Cloudflare açılır
+npm run relay:deploy   # https://pocketdesk-relay.<subdomain>.workers.dev ünvanını verir
+```
+
+Bu ünvanı desktop pəncərəsində **Anywhere → Relay server** xanasına yaz.
 
 ## Təhlükəsizlik
 
@@ -51,6 +65,9 @@ npm run dist       # installer-ləri release/ qovluğuna yığ
   desktop pəncərəsindəki **New pairing code** bütün telefonları ayırır.
 - Trafik lokal şəbəkədə adi HTTP-dir — etibar etdiyin şəbəkədə istifadə et (ev, kafe Wi-Fi-ı yox).
 - Qoşulmuş telefon kompüterdə düymə basa və proqram aça bilir — QR kodu parol kimi qoru.
+- **Anywhere** rejimi default olaraq söndürülüb. Pairing kodu URL-in fragment hissəsində qalır və serverə getmir.
+  Ondan otaq id-si (SHA-256) və AES-256-GCM açarı (HKDF) törədilir, ona görə relay yalnız şifrəli məlumat ötürür.
+  Telefon səhifəsini də relay verdiyi üçün onu idarə edənə etibar etməlisən — tam nəzarət üçün öz relay-ini qur.
 
 ## Lisenziya
 

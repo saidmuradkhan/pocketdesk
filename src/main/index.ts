@@ -15,10 +15,12 @@ import path from 'node:path';
 import QRCode from 'qrcode';
 import type { ClientMsg, ServerMsg } from '../shared/protocol';
 import { runAction } from './actions';
+import { ChunkTransfers } from './chunks';
 import { loadConfig, newToken, saveConfig, type Config } from './config';
 import { defaultDeck, sanitizeDeck } from './deck';
 import { click, media, moveBy, pressCombo, scroll, toggleButton, typeText } from './input';
 import { lanAddresses } from './network';
+import { RemoteLink } from './remote';
 import { LocalServer } from './server';
 import { readStats } from './system';
 
@@ -29,12 +31,45 @@ const asset = (name: string) => path.join(ROOT, 'assets', name);
 
 let cfg: Config;
 let server: LocalServer;
+let remote: RemoteLink;
+let chunks: ChunkTransfers;
 let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let quitting = false;
 const recentReceived: string[] = [];
 
 const receiveDir = () => path.join(app.getPath('downloads'), 'PocketDesk');
+const QR_OPTS = { margin: 1, width: 560, color: { dark: '#0b0d12', light: '#ffffff' } };
+
+/** Phones connected over Wi-Fi plus phones connected through the relay. */
+const phoneCount = () => (server?.clientCount ?? 0) + (remote?.clientCount ?? 0);
+
+function broadcast(m: ServerMsg): void {
+  server.broadcast(m);
+  remote.broadcast(m);
+}
+
+/** Pairing link for "Anywhere" mode. The token stays in the fragment, so the relay never sees it. */
+function remoteUrl(): string {
+  return cfg.relayUrl ? `${cfg.relayUrl}/#t=${cfg.token}&r=1` : '';
+}
+
+/** Accept https relays (or http on this machine, for local testing); keep only the origin. */
+function normalizeRelay(input: string): string | null {
+  try {
+    const u = new URL(input.trim());
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
+    if (u.protocol !== 'https:' && !(u.protocol === 'http:' && local)) return null;
+    return u.origin;
+  } catch {
+    return null;
+  }
+}
+
+function startRemote(): void {
+  if (cfg.remote && cfg.relayUrl) void remote.start(cfg.relayUrl, cfg.token);
+  else remote.stop();
+}
 
 function pairingUrl(): { url: string; address: string } {
   const all = lanAddresses();
@@ -49,8 +84,17 @@ async function desktopState() {
     address,
     addresses: lanAddresses(),
     displayUrl: `http://${address}:${server.port}`,
-    qr: await QRCode.toDataURL(url, { margin: 1, width: 560, color: { dark: '#0b0d12', light: '#ffffff' } }),
-    clients: server.clientCount,
+    qr: await QRCode.toDataURL(url, QR_OPTS),
+    clients: phoneCount(),
+    remote: {
+      enabled: cfg.remote,
+      status: remote.status,
+      error: remote.error,
+      relayUrl: cfg.relayUrl,
+      displayUrl: cfg.relayUrl.replace(/^https?:\/\//, ''),
+      qr: cfg.remote && cfg.relayUrl ? await QRCode.toDataURL(remoteUrl(), QR_OPTS) : null,
+      clients: remote.clientCount,
+    },
     clipboardSync: cfg.clipboardSync,
     autoStart: app.getLoginItemSettings().openAtLogin,
     receiveDir: receiveDir(),
@@ -67,6 +111,7 @@ async function pushState(): Promise<void> {
 
 // ---------------------------------------------------------------- phone messages
 function handleMessage(msg: ClientMsg, reply: (m: ServerMsg) => void, ws: object): void {
+  if (chunks.handle(msg, reply, ws)) return;
   try {
     switch (msg.t) {
       case 'move':
@@ -101,13 +146,13 @@ function handleMessage(msg: ClientMsg, reply: (m: ServerMsg) => void, ws: object
         if (!deck) throw new Error('Invalid deck');
         cfg.deck = deck;
         saveConfig(cfg);
-        server.broadcast({ t: 'deck', buttons: cfg.deck });
+        broadcast({ t: 'deck', buttons: cfg.deck });
         break;
       }
       case 'deck.reset':
         cfg.deck = defaultDeck(process.platform);
         saveConfig(cfg);
-        server.broadcast({ t: 'deck', buttons: cfg.deck });
+        broadcast({ t: 'deck', buttons: cfg.deck });
         break;
       case 'clip.set':
         if (typeof msg.text === 'string') {
@@ -135,7 +180,7 @@ setInterval(async () => {
   if (!server || statsSubscribers.size === 0 || statsBusy) return;
   statsBusy = true;
   try {
-    server.broadcast({ t: 'stats', stats: await readStats() });
+    broadcast({ t: 'stats', stats: await readStats() });
   } catch (e) {
     console.error('[stats]', e);
   } finally {
@@ -146,11 +191,11 @@ setInterval(async () => {
 // ---------------------------------------------------------------- clipboard watcher
 let lastClip = '';
 setInterval(async () => {
-  if (!server || !cfg?.clipboardSync || server.clientCount === 0) return;
+  if (!server || !cfg?.clipboardSync || phoneCount() === 0) return;
   const text = await clipboard.readText().catch(() => '');
   if (text && text !== lastClip) {
     lastClip = text;
-    server.broadcast({ t: 'clip', text: text.slice(0, 100000) });
+    broadcast({ t: 'clip', text: text.slice(0, 100000) });
   }
 }, 800).unref();
 
@@ -197,7 +242,7 @@ function createWindow(): void {
 
 function updateTray(): void {
   if (!tray) return;
-  const n = server?.clientCount ?? 0;
+  const n = phoneCount();
   tray.setToolTip(`PocketDesk — ${n === 0 ? 'no phone connected' : `${n} phone${n > 1 ? 's' : ''} connected`}`);
   tray.setContextMenu(
     Menu.buildFromTemplate([
@@ -267,10 +312,27 @@ function registerIpc(): void {
     await pushState();
   });
   ipcMain.handle('regen-token', async () => {
+    await remote.revoke();
     cfg.token = newToken();
     saveConfig(cfg);
     server.disconnectAll();
+    startRemote(); // new token → new room
     await pushState();
+  });
+  ipcMain.handle('set-remote', async (_e, on: unknown) => {
+    cfg.remote = !!on && !!cfg.relayUrl;
+    saveConfig(cfg);
+    startRemote();
+    await pushState();
+  });
+  ipcMain.handle('set-relay-url', async (_e, url: unknown) => {
+    const relay = typeof url === 'string' ? normalizeRelay(url) : null;
+    if (!relay) return false;
+    cfg.relayUrl = relay;
+    saveConfig(cfg);
+    startRemote();
+    await pushState();
+    return true;
   });
   ipcMain.handle('ask-accessibility', () => {
     if (process.platform === 'darwin') systemPreferences.isTrustedAccessibilityClient(true);
@@ -295,8 +357,13 @@ app.whenReady().then(async () => {
     receiveDir: receiveDir(),
     getToken: () => cfg.token,
   });
-  server.on('message', handleMessage);
-  server.on('connect', async (reply: (m: ServerMsg) => void) => {
+  remote = new RemoteLink();
+  chunks = new ChunkTransfers({
+    receiveDir,
+    getShared: (id) => server.getShared(id),
+    onReceived: (p) => server.emit('received', p),
+  });
+  const sayHello = async (reply: (m: ServerMsg) => void) => {
     const clip = cfg.clipboardSync ? await clipboard.readText().catch(() => '') : '';
     reply({
       t: 'hello',
@@ -307,9 +374,19 @@ app.whenReady().then(async () => {
       files: server.sharedList(),
       clip: clip ? clip.slice(0, 100000) : null,
     });
-  });
-  server.on('disconnect', (ws: object) => statsSubscribers.delete(ws));
-  server.on('clients', () => void pushState());
+  };
+  // Wi-Fi phones and relay phones are handled the same way.
+  for (const link of [server, remote]) {
+    link.on('message', handleMessage);
+    link.on('connect', sayHello);
+    link.on('disconnect', (peer: object) => {
+      statsSubscribers.delete(peer);
+      chunks.dropPeer(peer);
+    });
+    link.on('clients', () => void pushState());
+  }
+  remote.on('status', () => void pushState());
+  server.on('files', () => broadcast({ t: 'files', files: server.sharedList() }));
   server.on('received', (p: string) => {
     recentReceived.unshift(p);
     recentReceived.splice(8);
@@ -326,6 +403,7 @@ app.whenReady().then(async () => {
 
   registerIpc();
   createTray();
+  startRemote();
   const hidden = process.argv.includes('--hidden') || app.getLoginItemSettings().wasOpenedAtLogin;
   if (!hidden) createWindow();
   else if (process.platform === 'darwin') app.dock?.hide();

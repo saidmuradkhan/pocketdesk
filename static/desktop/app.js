@@ -52,10 +52,63 @@ function render(s) {
     }),
   );
 
+  renderRemote(s.remote);
+
   const rec = $('received');
   rec.replaceChildren(...(s.received.length ? s.received.map((n) => li(n)) : [li('Nothing yet')]));
   if (!s.received.length) rec.firstChild.classList.add('muted');
 }
+
+// ---- "Same Wi-Fi" / "Anywhere" tabs
+let tab = 'lan';
+try {
+  if (localStorage.getItem('pocketdesk.tab') === 'net') tab = 'net';
+} catch {}
+function showTab(t) {
+  tab = t;
+  $('tab-lan').classList.toggle('on', t === 'lan');
+  $('tab-net').classList.toggle('on', t === 'net');
+  $('pane-lan').hidden = t !== 'lan';
+  $('pane-net').hidden = t !== 'net';
+  try {
+    localStorage.setItem('pocketdesk.tab', t);
+  } catch {}
+}
+showTab(tab);
+$('tab-lan').onclick = () => showTab('lan');
+$('tab-net').onclick = () => showTab('net');
+
+let relayEdited = false;
+function renderRemote(r) {
+  const on = r.enabled;
+  $('net-off').hidden = on;
+  $('net-on').hidden = !on;
+  $('net-enable').disabled = !r.relayUrl;
+  $('net-need-relay').hidden = !!r.relayUrl;
+  if (!r.relayUrl) $('pane-net').querySelector('details').open = true;
+  if (!relayEdited) $('relay-url').value = r.relayUrl;
+  if (on) {
+    if (r.qr) $('net-qr').src = r.qr;
+    $('net-url').textContent = r.displayUrl;
+    const st = $('net-status');
+    const phones = r.clients === 0 ? 'no phone yet' : `${r.clients} phone${r.clients > 1 ? 's' : ''} connected`;
+    st.textContent =
+      r.status === 'online'
+        ? `● Relay connected · ${phones}`
+        : r.status === 'error'
+          ? `Can't reach the relay (${r.error}). Retrying…`
+          : 'Connecting to the relay…`;
+    st.className = 'small ' + (r.status === 'online' ? 'ok' : r.status === 'error' ? 'bad' : 'muted');
+  }
+}
+$('net-enable').onclick = () => api.setRemote(true);
+$('net-disable').onclick = () => api.setRemote(false);
+$('relay-url').oninput = () => (relayEdited = true);
+$('relay-save').onclick = async () => {
+  const ok = await api.setRelayUrl($('relay-url').value);
+  if (!ok) return alert('Enter an https:// address, for example https://pocketdesk-relay.you.workers.dev');
+  relayEdited = false;
+};
 
 api.onState(render);
 api.state().then(render);

@@ -64,6 +64,7 @@ textarea { resize: vertical; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--warn); flex: none; }
 .dot.online { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
 .dot.unpaired { background: var(--err); }
+.dot.nohost { background: var(--muted); }
 .icon-btn {
   background: transparent; padding: 7px; border-radius: 10px; display: grid; place-items: center; color: var(--muted);
 }

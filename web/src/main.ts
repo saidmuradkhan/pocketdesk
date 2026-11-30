@@ -1,32 +1,34 @@
 import './styles.css';
-import { Conn, forgetToken, readToken, type Status } from './conn';
+import { Conn, forgetToken, readPairing, type Pairing, type Status } from './conn';
 import { initDeck, setDeck } from './deck';
 import { initPad, setPadPlatform } from './pad';
 import { initScreen } from './screen';
 import { renderStats } from './stats';
-import { initTransfer, setFiles, setPcClip } from './transfer';
+import { abortTransfers, handleTransferMsg, initTransfer, setFiles, setPcClip } from './transfer';
 import { $, settings, toast } from './ui';
 
 type Tab = 'deck' | 'pad' | 'stats' | 'transfer';
 const TABS: Tab[] = ['deck', 'pad', 'stats', 'transfer'];
 
-const token = readToken();
-if (!token) {
+const pairing = readPairing();
+if (!pairing) {
   $('pair').hidden = false;
 } else {
-  start(token);
+  start(pairing);
 }
 
-function start(token: string): void {
+function start({ token, mode }: Pairing): void {
   $('app').hidden = false;
-  const conn = new Conn(token);
+  document.body.classList.toggle('remote', mode === 'remote');
+  const conn = new Conn(token, mode);
   let tab: Tab = 'deck';
   let host = '';
 
   const statusText: Record<Status, string> = {
     connecting: 'Connecting…',
     online: 'Connected',
-    offline: 'Reconnecting…',
+    offline: mode === 'remote' ? 'No internet — retrying…' : 'Reconnecting…',
+    nohost: 'Computer is offline — is PocketDesk running?',
     unpaired: 'Pairing code changed — scan the QR code again',
   };
   conn.onStatus = (s) => {
@@ -34,6 +36,7 @@ function start(token: string): void {
     $('status').textContent = statusText[s];
     if (!host) $('host').textContent = s === 'online' ? 'Computer' : 'PocketDesk';
     document.body.classList.toggle('offline', s !== 'online');
+    if (s !== 'online') abortTransfers();
   };
   conn.onOpen = () => {
     if (tab === 'stats') conn.send({ t: 'stats', on: true });
@@ -66,6 +69,8 @@ function start(token: string): void {
       case 'error':
         toast(m.text, 'error');
         break;
+      default:
+        handleTransferMsg(m);
     }
   };
 

@@ -65,3 +65,17 @@ select { max-width: 220px; }
 .settings label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 footer { text-align: center; }
 footer a { color: var(--accent2); margin-left: 6px; }
+.pane { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+.pane[hidden] { display: none; }
+.seg { display: flex; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 3px; }
+.seg button { background: transparent; color: var(--muted); padding: 5px 14px; }
+.seg button.on { background: var(--accent); color: var(--text); }
+#net-status.ok { color: var(--ok); }
+#net-status.bad { color: var(--warn); }
+.relay { width: 100%; }
+.relay summary { cursor: pointer; }
+.relay .row { margin-top: 8px; flex-wrap: nowrap; }
+input[type=url] {
+  flex: 1; min-width: 0; font: inherit; font-size: 13px; color: var(--text); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px;
+}

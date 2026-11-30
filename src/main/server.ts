@@ -36,6 +36,7 @@ interface Shared extends SharedFile {
  *  - 'connect' (reply) — a phone connected and authenticated
  *  - 'clients' (count)
  *  - 'received' (filePath)
+ *  - 'files' — the list of files shared with phones changed
  */
 export class LocalServer extends EventEmitter {
   private http: http.Server;
@@ -127,7 +128,7 @@ export class LocalServer extends EventEmitter {
         path: filePath,
       };
       this.shared.set(f.id, f);
-      this.broadcast({ t: 'files', files: this.sharedList() });
+      this.emit('files');
       return f;
     } catch {
       return null;
@@ -135,7 +136,10 @@ export class LocalServer extends EventEmitter {
   }
   removeShared(id: string): void {
     this.shared.delete(id);
-    this.broadcast({ t: 'files', files: this.sharedList() });
+    this.emit('files');
+  }
+  getShared(id: string): { path: string; name: string } | undefined {
+    return this.shared.get(id);
   }
   sharedList(): SharedFile[] {
     return [...this.shared.values()].map(({ id, name, size }) => ({ id, name, size }));
@@ -227,13 +231,13 @@ export class LocalServer extends EventEmitter {
   }
 }
 
-function safeName(name: string): string {
+export function safeName(name: string): string {
   const base = path.basename(name.replace(/\\/g, '/'));
   const clean = base.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/^\.+/, '').slice(0, 180).trim();
   return clean || 'file';
 }
 
-function uniquePath(p: string): string {
+export function uniquePath(p: string): string {
   if (!fs.existsSync(p)) return p;
   const { dir, name, ext } = path.parse(p);
   for (let i = 1; ; i++) {
