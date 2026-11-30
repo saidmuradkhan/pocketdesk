@@ -6,6 +6,10 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      platforms:
+        description: "Which installers to build (JSON list)"
+        default: '["windows-latest", "macos-15-intel", "ubuntu-latest"]'
 
 permissions:
   contents: write
@@ -15,7 +19,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        # macOS builds on Intel: those runners are rarely queued, and the dmg is universal
+        # (Intel + Apple Silicon) either way.
+        os: ${{ fromJSON(inputs.platforms || '["windows-latest", "macos-15-intel", "ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
