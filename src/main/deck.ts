@@ -75,6 +75,13 @@ export function sanitizeDeck(input: unknown): DeckButton[] | null {
         action = { kind: 'media', action: m as DeckAction extends { action: infer M } ? M : never };
         break;
       }
+      case 'macro':
+        action = { kind: 'macro', steps: str(a.steps, 4000) };
+        break;
+      case 'ha':
+        action = { kind: 'ha', service: str(a.service, 100), entity: str(a.entity, 200) };
+        if (!/^\w+\.\w+$/.test(action.service)) return null;
+        break;
       default:
         return null;
     }

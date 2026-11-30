@@ -6,8 +6,8 @@
 
 <p align="center">
   <b>Turn the old phone in your drawer into a control deck for your computer.</b><br/>
-  Shortcut buttons · touchpad & keyboard · live PC stats · clipboard & file transfer<br/>
-  Windows · macOS · Linux &nbsp;|&nbsp; Android · iPhone — nothing to install on the phone.
+  Desk panel · AI coding prompts · shortcut buttons · touchpad · live stats · file transfer · control from anywhere<br/>
+  Windows · macOS · Linux &nbsp;|&nbsp; Android app or any phone browser (iPhone too)
 </p>
 
 <p align="center"><a href="README.az.md">🇦🇿 Azərbaycanca</a></p>
@@ -18,8 +18,13 @@
 
 | | |
 |---|---|
+| 🪟 **Desk panel** | Swipeable pages of widgets for a phone that sits on your desk: clock, weather, CPU / GPU / RAM / network charts, now playing, volume & mic, AI sessions, links, pomodoro, timers, webhook values, Home Assistant and more. Edit pages and pick templates right on the phone. Widgets scale down to fit any screen size. |
+| 🔗 **Links** | Put your favourite YouTube songs, sites or Google searches on the panel; one tap opens them on the PC. |
+| 🤖 **AI coding** | See your Claude Code sessions live and answer its permission prompts (**Allow** / **Deny**) from the phone, so a long task doesn't stall while you're away from the keyboard. |
 | 🎛️ **Deck** | A Stream Deck-style grid of buttons: keyboard shortcuts, type text, open websites, launch apps/files, media keys. Add, edit, recolour and reorder them right on the phone. Buttons resize to always fit the screen. |
 | 📱 **Any orientation** | One-tap portrait ⇄ landscape switch and automatic full screen on first tap. |
+| 🔊 **Control** | System volume and microphone mute, multi-step macros, a process list with "close app", Home Assistant buttons. |
+| 🪝 **Automation** | Scripts, CI or a home server can push values and notifications to the phone with a single HTTP request. |
 | 🖱️ **Touchpad** | Move with one finger, tap to click, two-finger tap for right-click, two-finger scroll, double-tap-and-hold to drag. Built-in keyboard with Esc/Tab/arrows/Win/⌘ keys. |
 | 📈 **Stats** | Live CPU (with history), RAM, GPU, temperature, disk, network speed, battery and uptime. |
 | 🔁 **Transfer** | See the PC clipboard and copy it to your phone, send text to the PC clipboard (or type it), upload photos/files to the PC, download files the PC shares. |
@@ -46,11 +51,48 @@ In **Anywhere** mode the phone opens the UI from the relay instead, and both sid
 1. Download the installer for your computer from **[Releases](https://github.com/saidmuradkhan/pocketdesk/releases)** and run it.
 2. PocketDesk opens a window with a QR code (it also lives in the system tray / menu bar).
 3. Scan the QR code with your phone's camera. Done — the phone is paired.
-4. Optional: in the phone browser choose **Add to Home screen** to open it like an app.
+4. Optional: on **Android**, install the app (`PocketDesk-x.y.z.apk` from [Releases](https://github.com/saidmuradkhan/pocketdesk/releases/latest)),
+   open it and tap **Scan QR code**. It stays full screen, keeps the screen on and vibrates on taps.
+   On iPhone (or without the app), choose **Add to Home screen** in the browser instead.
 5. Away from home? Open the **Anywhere** tab in the desktop window, turn it on and scan that QR code once.
 
 > **Windows:** allow PocketDesk through the firewall when asked (Private networks).
 > **macOS:** grant **Accessibility** access when asked (System Settings → Privacy & Security), so it can control the mouse and keyboard. The app is not signed yet: right-click → **Open** the first time.
+
+## Integrations
+
+All of these are optional and set up in the **Integrations** section of the desktop window.
+
+**Claude Code.** *Connect Claude Code* adds HTTP hooks to `~/.claude/settings.json` (a backup is kept; *Disconnect* removes
+only PocketDesk's entries). Claude Code then reports session events to PocketDesk on `127.0.0.1` with a secret header.
+When it would ask for permission, the phone shows the request; if no phone answers within ~110 s, or no phone is
+connected, Claude Code simply asks in the terminal as usual. Restart running sessions after connecting.
+
+**Webhooks.** POST JSON to the address shown in the desktop window:
+
+```bash
+# a value for a "Webhook value" widget
+curl -X POST "http://127.0.0.1:7420/api/push?key=<key>" -H "Content-Type: application/json" \
+  -d '{"id":"build","title":"CI","value":"passing"}'
+# a notification on every connected phone
+curl -X POST "http://127.0.0.1:7420/api/push?key=<key>" -H "Content-Type: application/json" \
+  -d '{"title":"NAS","notify":"Backup finished"}'
+```
+
+Only this PC may call it unless you allow other devices on your network.
+
+**Home Assistant.** Enter your Home Assistant address and a long-lived access token. Deck buttons can then call any
+service (`light.toggle`, `scene.turn_on`…) and panel widgets show entity states. The token never leaves the PC.
+
+**Macros.** A deck button can run several steps, one per line:
+
+```
+key mod+l
+text github.com
+key enter
+wait 500
+media play
+```
 
 ## Development
 
@@ -63,6 +105,17 @@ npm run dev:web    # hot-reload the phone UI (proxies to a running desktop app)
 npm run typecheck
 npm run dist       # build installers for the current OS into release/
 npm run relay:dev  # run the relay locally on http://127.0.0.1:8787
+```
+
+### Android app
+
+`android/` is a small Kotlin app with no AndroidX dependencies besides Google's code scanner. It
+opens the page the PC serves, so the phone UI is shared with the browser version. GitHub Actions builds
+it on every release tag; signing uses the `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`,
+`ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` repository secrets (without them it falls back to a debug key).
+
+```bash
+gradle -p android assembleDebug -PappVersion=0.3.0   # needs JDK 17+ and the Android SDK
 ```
 
 ### Run your own relay
@@ -86,6 +139,7 @@ src/main/      Electron main process: server, input, stats, actions, tray
 src/preload/   Bridge for the desktop window
 src/shared/    Message types and end-to-end encryption shared by desktop and phone
 relay/         Cloudflare Worker that relays encrypted messages for Anywhere mode
+android/       Android app: a full-screen WebView shell with QR pairing (Kotlin)
 static/desktop Desktop window (QR code, file sharing, settings)
 web/           Phone app (Vite + TypeScript, no framework)
 scripts/       Icon generator
@@ -102,14 +156,25 @@ scripts/       Icon generator
   you have to trust whoever runs it — for full control, deploy your own (see above).
 - A paired phone can press keys and open apps on your computer, so treat the QR code like a password.
 - PC clipboard sharing can be switched off in the desktop window.
+- The Claude Code and webhook endpoints have their own secrets (separate from the pairing code) and, by default, only
+  accept requests from this PC. A paired phone can close processes on the PC (system processes are refused).
+- The Weather widget asks [Open-Meteo](https://open-meteo.com) for the forecast, directly from the phone.
 
 ## Roadmap
 
 - [x] Control from anywhere through an end-to-end encrypted relay
 - [ ] HTTPS on the LAN (unlocks phone clipboard read, wake lock, offline app)
+- [x] Desk panel with widgets, Claude Code prompts, volume, macros, webhooks, Home Assistant
+- [ ] Codex and other AI coding agents
 - [ ] AI assistant: "open Spotify and set volume to 30%"
 - [ ] Deck pages and per-app profiles, import/export
 - [ ] Screen preview
+
+## Thanks
+
+The desk panel, AI prompts, Control Deck and automation ideas were inspired by
+[PhoneBox](https://github.com/ersinkoc/phonebox) (MIT), a .NET + Android project with the same spirit.
+PocketDesk is a separate implementation in TypeScript that needs no app on the phone.
 
 ## License
 

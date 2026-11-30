@@ -1,24 +1,9 @@
 import type { Stats } from '../../src/shared/protocol';
+import { esc, sparkline, store } from './store';
 import { $, fmtBytes } from './ui';
 
-const HISTORY = 40;
-const cpuHist: number[] = [];
 
-function sparkline(values: number[]): string {
-  if (values.length < 2) return '';
-  const w = 100;
-  const h = 28;
-  const step = w / (HISTORY - 1);
-  const off = HISTORY - values.length;
-  const pts = values.map((v, i) => `${((i + off) * step).toFixed(1)},${(h - (v / 100) * h).toFixed(1)}`);
-  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" class="spark" aria-hidden="true">
-    <polyline points="${pts.join(' ')}" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
-  </svg>`;
-}
-
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-
-function tile(label: string, value: string, sub = '', pct: number | null = null, extra = ''): string {
+export function tile(label: string, value: string, sub = '', pct: number | null = null, extra = ''): string {
   const level = pct == null ? '' : pct >= 85 ? 'hot' : pct >= 60 ? 'warm' : '';
   return `<div class="tile ${level}">
     <span class="tile-label">${esc(label)}</span>
@@ -29,7 +14,7 @@ function tile(label: string, value: string, sub = '', pct: number | null = null,
   </div>`;
 }
 
-function uptime(s: number): string {
+export function uptime(s: number): string {
   const d = Math.floor(s / 86400);
   const h = Math.floor((s % 86400) / 3600);
   const m = Math.floor((s % 3600) / 60);
@@ -37,11 +22,9 @@ function uptime(s: number): string {
 }
 
 export function renderStats(s: Stats): void {
-  cpuHist.push(s.cpu);
-  if (cpuHist.length > HISTORY) cpuHist.shift();
   const memPct = (s.mem.used / s.mem.total) * 100;
   const parts = [
-    tile('CPU', `${s.cpu}%`, s.cpuModel, s.cpu, sparkline(cpuHist)),
+    tile('CPU', `${s.cpu}%`, s.cpuModel, s.cpu, sparkline(store.cpuHist)),
     tile('Memory', `${memPct.toFixed(0)}%`, `${fmtBytes(s.mem.used)} of ${fmtBytes(s.mem.total)}`, memPct),
   ];
   if (s.gpu) {

@@ -2,8 +2,10 @@ import { app } from 'electron';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DEFAULT_PORT, DEFAULT_RELAY, type DeckButton } from '../shared/protocol';
+import { DEFAULT_PORT, DEFAULT_RELAY, type DeckButton, type PanelPage } from '../shared/protocol';
 import { defaultDeck } from './deck';
+import type { HaConfig } from './integrations';
+import { defaultPanel } from './panel';
 
 export interface Config {
   token: string;
@@ -15,6 +17,14 @@ export interface Config {
   /** "Anywhere" mode: reach this PC through the internet relay. Off until the user turns it on. */
   remote: boolean;
   relayUrl: string;
+  panel: PanelPage[];
+  /** Secret Claude Code sends with its hook calls (separate from the pairing code). */
+  aiKey: string;
+  /** Secret for POST /api/push webhooks. */
+  pushKey: string;
+  /** Accept webhooks from other devices on the network, not just this PC. */
+  pushFromLan: boolean;
+  ha: HaConfig;
 }
 
 const file = () => path.join(app.getPath('userData'), 'config.json');
@@ -30,19 +40,27 @@ function defaults(): Config {
     deck: defaultDeck(process.platform),
     remote: false,
     relayUrl: DEFAULT_RELAY,
+    panel: defaultPanel(),
+    aiKey: newToken(),
+    pushKey: newToken(),
+    pushFromLan: false,
+    ha: { url: '', token: '' },
   };
 }
 
 export function loadConfig(): Config {
   let stored: Partial<Config> = {};
   try {
-    stored = JSON.parse(fs.readFileSync(file(), 'utf8'));
+    // Strip a BOM: some editors (and PowerShell 5) add one, and it would make JSON.parse fail.
+    stored = JSON.parse(fs.readFileSync(file(), 'utf8').replace(/^﻿/, ''));
   } catch {
     // first run or unreadable file: start from defaults
   }
   const cfg = { ...defaults(), ...stored };
   if (!Array.isArray(cfg.deck)) cfg.deck = defaultDeck(process.platform);
   if (!cfg.relayUrl) cfg.relayUrl = DEFAULT_RELAY;
+  if (!Array.isArray(cfg.panel)) cfg.panel = defaultPanel();
+  if (!cfg.ha || typeof cfg.ha !== 'object') cfg.ha = { url: '', token: '' };
   saveConfig(cfg);
   return cfg;
 }

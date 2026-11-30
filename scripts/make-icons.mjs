@@ -127,3 +127,8 @@ out('web/public/icon-192.png', draw(192));
 out('web/public/icon-512.png', draw(512));
 out('web/public/maskable-512.png', draw(512, { pad: -0.2 }));
 out('web/public/apple-touch-icon.png', draw(180, { pad: -0.2 }));
+
+// Android launcher icons (legacy square icons work on every launcher).
+for (const [dir, size] of [['mdpi', 48], ['hdpi', 72], ['xhdpi', 96], ['xxhdpi', 144], ['xxxhdpi', 192]]) {
+  out(`android/app/src/main/res/mipmap-${dir}/ic_launcher.png`, draw(size, { pad: 0.04 }));
+}

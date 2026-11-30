@@ -13,15 +13,20 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import QRCode from 'qrcode';
-import type { ClientMsg, ServerMsg } from '../shared/protocol';
-import { runAction } from './actions';
+import crypto from 'node:crypto';
+import type { Audio, ClientMsg, NowPlaying, ServerMsg } from '../shared/protocol';
+import { openUrl, runAction } from './actions';
+import { AiBridge, claudeHookPort, claudeHooksInstalled, installClaudeHooks, uninstallClaudeHooks } from './ai';
 import { ChunkTransfers } from './chunks';
 import { loadConfig, newToken, saveConfig, type Config } from './config';
 import { defaultDeck, sanitizeDeck } from './deck';
 import { click, media, moveBy, pressCombo, scroll, toggleButton, typeText } from './input';
+import { HomeAssistant, HookStore, isProtectedName, killProcess, listProcesses, processName } from './integrations';
+import { getAudio, getNowPlaying, setAudio, stopMediaHelper } from './media';
 import { lanAddresses } from './network';
+import { haEntities, sanitizePanel } from './panel';
 import { RemoteLink } from './remote';
-import { LocalServer } from './server';
+import { LocalServer, type ApiRequest } from './server';
 import { readStats } from './system';
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -33,6 +38,9 @@ let cfg: Config;
 let server: LocalServer;
 let remote: RemoteLink;
 let chunks: ChunkTransfers;
+let ai: AiBridge;
+let ha: HomeAssistant;
+const hooks = new HookStore();
 let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let quitting = false;
@@ -101,6 +109,15 @@ async function desktopState() {
     received: recentReceived.map((p) => path.basename(p)),
     shared: server.sharedList(),
     accessibilityNeeded: process.platform === 'darwin' && !systemPreferences.isTrustedAccessibilityClient(false),
+    integrations: {
+      claude: { installed: claudeHooksInstalled(), sessions: ai.snapshot().sessions.length },
+      push: {
+        url: `http://127.0.0.1:${server.port}/api/push?key=${cfg.pushKey}`,
+        lanUrl: `http://${address}:${server.port}/api/push?key=${cfg.pushKey}`,
+        fromLan: cfg.pushFromLan,
+      },
+      ha: { url: cfg.ha.url, hasToken: !!cfg.ha.token },
+    },
   };
 }
 
@@ -138,9 +155,70 @@ function handleMessage(msg: ClientMsg, reply: (m: ServerMsg) => void, ws: object
       case 'deck.run': {
         const btn = cfg.deck.find((b) => b.id === msg.id);
         if (!btn) throw new Error('Button not found');
-        runAction(btn.action);
+        runAction(btn.action, { haCall: (svc, ent) => ha.call(svc, ent) }).catch((e) =>
+          reply({ t: 'error', text: e instanceof Error ? e.message : String(e) }),
+        );
         break;
       }
+      case 'live':
+        if (msg.on) {
+          liveSubscribers.add(ws);
+          if (lastAudio) reply({ t: 'audio', audio: lastAudio });
+          reply({ t: 'np', np: lastNp });
+          void pollLive();
+        } else liveSubscribers.delete(ws);
+        break;
+      case 'audio.set': {
+        const what = msg.what === 'mic' ? 'mic' : 'vol';
+        const value = typeof msg.value === 'number' && isFinite(msg.value) ? msg.value : undefined;
+        const mute = msg.mute === 'toggle' || typeof msg.mute === 'boolean' ? msg.mute : undefined;
+        void setAudio(what, value, mute)
+          .then(() => pollLive(true))
+          .catch(() => reply({ t: 'error', text: 'Could not change the volume on this PC' }));
+        break;
+      }
+      case 'procs':
+        void listProcesses().then(
+          (procs) => reply({ t: 'procs', procs }),
+          () => reply({ t: 'error', text: 'Could not list processes' }),
+        );
+        break;
+      case 'proc.kill': {
+        const pid = Number(msg.pid);
+        void processName(pid).then((name) => {
+          try {
+            if (!name) throw new Error('That process has already exited');
+            if (isProtectedName(name)) throw new Error(`${name} is a system process`);
+            killProcess(pid);
+            reply({ t: 'toast', text: `Closed ${name}` });
+            void listProcesses().then((procs) => reply({ t: 'procs', procs }));
+          } catch (e) {
+            reply({ t: 'error', text: e instanceof Error ? e.message : String(e) });
+          }
+        });
+        break;
+      }
+      case 'panel.save': {
+        const pages = sanitizePanel(msg.pages);
+        if (!pages) throw new Error('Invalid panel layout');
+        cfg.panel = pages;
+        saveConfig(cfg);
+        broadcast({ t: 'panel', pages });
+        void pollHa();
+        break;
+      }
+      case 'open.url':
+        openUrl(String(msg.url).trim().slice(0, 2000));
+        break;
+      case 'ha.call':
+        ha.call(String(msg.service), String(msg.entity)).then(
+          () => void pollHa(),
+          (e) => reply({ t: 'error', text: e instanceof Error ? e.message : String(e) }),
+        );
+        break;
+      case 'ai.answer':
+        if (!ai.answer(String(msg.id), !!msg.allow)) reply({ t: 'toast', text: 'That request was already answered' });
+        break;
       case 'deck.save': {
         const deck = sanitizeDeck(msg.buttons);
         if (!deck) throw new Error('Invalid deck');
@@ -187,6 +265,72 @@ setInterval(async () => {
     statsBusy = false;
   }
 }, 1500).unref();
+
+// ---------------------------------------------------------------- volume, now playing, Home Assistant
+// Polled only while a phone shows something that needs it, and broadcast only when it changes.
+const liveSubscribers = new Set<object>();
+let lastAudio: Audio | null = null;
+let lastNp: NowPlaying | null = null;
+let liveBusy = false;
+let npTicks = 0;
+const npKey = (n: NowPlaying | null) => (n ? `${n.title}|${n.artist}|${n.playing}|${n.duration}` : '');
+
+async function pollLive(force = false): Promise<void> {
+  if (liveBusy || (!force && liveSubscribers.size === 0)) return;
+  liveBusy = true;
+  try {
+    const [a, np] = await Promise.all([getAudio(), getNowPlaying()]);
+    if (force || JSON.stringify(a) !== JSON.stringify(lastAudio)) broadcast({ t: 'audio', audio: a });
+    // The position moves every poll: send on track / play-state changes, plus every ~10 s to resync.
+    if (npKey(np) !== npKey(lastNp) || ++npTicks % 5 === 0) broadcast({ t: 'np', np });
+    lastAudio = a;
+    lastNp = np;
+  } finally {
+    liveBusy = false;
+  }
+}
+setInterval(() => void pollLive(), 2000).unref();
+
+async function pollHa(): Promise<void> {
+  if (!ha?.configured || phoneCount() === 0) return;
+  const ids = haEntities(cfg.panel);
+  if (ids.length) broadcast({ t: 'ha', states: await ha.states(ids) });
+}
+setInterval(() => void pollHa(), 10_000).unref();
+
+// ---------------------------------------------------------------- local APIs (Claude Code hooks, webhooks)
+function sameSecret(given: unknown, expected: string): boolean {
+  if (typeof given !== 'string') return false;
+  const x = Buffer.from(given);
+  const y = Buffer.from(expected);
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
+async function handleApi(req: ApiRequest): Promise<{ status: number; body?: unknown }> {
+  if (req.path === '/api/ai/claude') {
+    // Only Claude Code on this computer, with the secret PocketDesk wrote into its settings.
+    if (!req.local || !sameSecret(req.headers['x-pocketdesk-key'], cfg.aiKey)) {
+      return { status: 403, body: { error: 'Forbidden' } };
+    }
+    const out = await ai.handle(req.body as Parameters<AiBridge['handle']>[0]);
+    return { status: 200, body: out ?? undefined };
+  }
+  if (req.path === '/api/push') {
+    if (!req.local && !cfg.pushFromLan) return { status: 403, body: { error: 'Webhooks from the network are turned off' } };
+    if (!sameSecret(req.query.get('key') ?? req.headers['x-pocketdesk-key'], cfg.pushKey)) {
+      return { status: 403, body: { error: 'Wrong key' } };
+    }
+    try {
+      const r = hooks.apply(req.body);
+      if (r.value) broadcast({ t: 'hooks', hooks: hooks.list() });
+      if (r.notify) broadcast({ t: 'notify', ...r.notify });
+      return { status: 200, body: { ok: true, phones: phoneCount() } };
+    } catch (e) {
+      return { status: 400, body: { error: e instanceof Error ? e.message : String(e) } };
+    }
+  }
+  return { status: 404, body: { error: 'Not found' } };
+}
 
 // ---------------------------------------------------------------- clipboard watcher
 let lastClip = '';
@@ -319,6 +463,43 @@ function registerIpc(): void {
     startRemote(); // new token → new room
     await pushState();
   });
+  ipcMain.handle('claude-hooks', async (_e, on: unknown) => {
+    try {
+      if (on) installClaudeHooks(server.port, cfg.aiKey);
+      else uninstallClaudeHooks();
+    } catch (e) {
+      dialog.showErrorBox('PocketDesk', e instanceof Error ? e.message : String(e));
+    }
+    await pushState();
+  });
+  ipcMain.handle('push-lan', async (_e, on: unknown) => {
+    cfg.pushFromLan = !!on;
+    saveConfig(cfg);
+    await pushState();
+  });
+  ipcMain.handle('push-regen', async () => {
+    cfg.pushKey = newToken();
+    saveConfig(cfg);
+    await pushState();
+  });
+  ipcMain.handle('copy-text', (_e, text: unknown) => {
+    if (typeof text === 'string') clipboard.writeText(text);
+  });
+  ipcMain.handle('set-ha', async (_e, url: unknown, token: unknown) => {
+    const u = typeof url === 'string' ? url.trim().replace(/\/+$/, '') : '';
+    if (u && !/^https?:\/\/\S+$/.test(u)) return 'Enter an address like http://homeassistant.local:8123';
+    const t = typeof token === 'string' ? token.trim() : '';
+    cfg.ha = u ? { url: u, token: t || cfg.ha.token } : { url: '', token: '' };
+    saveConfig(cfg);
+    void pollHa();
+    await pushState();
+    if (!u) return 'Removed';
+    try {
+      return `Connected to ${await ha.test()}`;
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
+  });
   ipcMain.handle('set-remote', async (_e, on: unknown) => {
     cfg.remote = !!on && !!cfg.relayUrl;
     saveConfig(cfg);
@@ -344,7 +525,10 @@ function registerIpc(): void {
 
 // ---------------------------------------------------------------- startup
 app.on('second-instance', () => showWindow());
-app.on('before-quit', () => (quitting = true));
+app.on('before-quit', () => {
+  quitting = true;
+  stopMediaHelper();
+});
 app.on('window-all-closed', () => {
   /* keep running in the tray */
 });
@@ -356,8 +540,15 @@ app.whenReady().then(async () => {
     webRoot: path.join(ROOT, 'dist', 'web'),
     receiveDir: receiveDir(),
     getToken: () => cfg.token,
+    api: handleApi,
   });
   remote = new RemoteLink();
+  ai = new AiBridge(() => phoneCount() > 0);
+  ai.on('change', () => {
+    broadcast({ t: 'ai', ...ai.snapshot() });
+    void pushState();
+  });
+  ha = new HomeAssistant(() => cfg.ha);
   chunks = new ChunkTransfers({
     receiveDir,
     getShared: (id) => server.getShared(id),
@@ -373,7 +564,12 @@ app.whenReady().then(async () => {
       deck: cfg.deck,
       files: server.sharedList(),
       clip: clip ? clip.slice(0, 100000) : null,
+      panel: cfg.panel,
+      hooks: hooks.list(),
+      ai: ai.snapshot(),
+      ha: ha.configured,
     });
+    if (ha.configured && haEntities(cfg.panel).length) void pollHa();
   };
   // Wi-Fi phones and relay phones are handled the same way.
   for (const link of [server, remote]) {
@@ -381,6 +577,7 @@ app.whenReady().then(async () => {
     link.on('connect', sayHello);
     link.on('disconnect', (peer: object) => {
       statsSubscribers.delete(peer);
+      liveSubscribers.delete(peer);
       chunks.dropPeer(peer);
     });
     link.on('clients', () => void pushState());
@@ -404,6 +601,15 @@ app.whenReady().then(async () => {
   registerIpc();
   createTray();
   startRemote();
+  // If the server had to take another port, point Claude Code's hooks at the new one.
+  const hookPort = claudeHookPort();
+  if (hookPort && hookPort !== server.port) {
+    try {
+      installClaudeHooks(server.port, cfg.aiKey);
+    } catch (e) {
+      console.error('[ai] could not update hooks', e);
+    }
+  }
   const hidden = process.argv.includes('--hidden') || app.getLoginItemSettings().wasOpenedAtLogin;
   if (!hidden) createWindow();
   else if (process.platform === 'darwin') app.dock?.hide();

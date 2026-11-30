@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>PocketDesk</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0d12; --card: #141821; --line: #262c3b; --text: #e8ebf2; --muted: #8a93a6; --accent: #6d5dfc; --err: #f87171; }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; }
+      body {
+        background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, Roboto, sans-serif;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center;
+      }
+      img { width: 96px; height: 96px; border-radius: 22px; }
+      h1 { margin: 0; font-size: 26px; }
+      p { margin: 0; max-width: 420px; }
+      .muted { color: var(--muted); font-size: 14px; }
+      .err { color: var(--err); font-size: 14px; background: color-mix(in srgb, var(--err) 12%, transparent); border: 1px solid color-mix(in srgb, var(--err) 40%, transparent); border-radius: 12px; padding: 10px 14px; }
+      button {
+        font: inherit; font-weight: 600; color: var(--text); background: var(--accent); border: 0; border-radius: 14px;
+        padding: 14px 22px; width: 100%; max-width: 320px;
+      }
+      button.ghost { background: transparent; border: 1px solid var(--line); font-weight: 500; }
+      form { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 320px; }
+      input { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+      a { color: #93c5fd; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <img src="icon.png" alt="" />
+    <h1>PocketDesk</h1>
+    <p>Open <b>PocketDesk</b> on your computer and scan the QR code it shows.</p>
+    <p id="err" class="err" hidden></p>
+    <button id="retry" class="ghost" hidden>Try again</button>
+    <button id="scan">Scan QR code</button>
+    <button id="manual" class="ghost">Type the address</button>
+    <form id="form" hidden>
+      <input id="addr" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="http://192.168.1.20:7420/#t=…" />
+      <button type="submit">Connect</button>
+      <p class="muted">Copy the full link from the PocketDesk window (it contains the pairing code).</p>
+    </form>
+    <p class="muted">Don't have it on your computer yet? Get it for Windows, Mac or Linux at
+      <a href="#" id="gh">github.com/saidmuradkhan/pocketdesk</a>.</p>
+    <script>
+      const app = window.PocketDeskApp;
+      const $ = (id) => document.getElementById(id);
+      const error = app ? app.lastError() : '';
+      if (error) {
+        $('err').textContent = error;
+        $('err').hidden = false;
+        $('retry').hidden = !app.hasPairing();
+      }
+      $('scan').onclick = () => app.scan();
+      $('retry').onclick = () => app.reconnect();
+      $('manual').onclick = () => {
+        $('form').hidden = false;
+        $('manual').hidden = true;
+        $('addr').focus();
+      };
+      $('form').onsubmit = (e) => {
+        e.preventDefault();
+        if ($('addr').value.trim()) app.open($('addr').value.trim());
+      };
+      $('gh').onclick = (e) => {
+        e.preventDefault();
+        app.openExternal('https://github.com/saidmuradkhan/pocketdesk/releases/latest');
+      };
+    </script>
+  </body>
+</html>

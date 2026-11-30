@@ -8,6 +8,7 @@ import {
   type SharedFile,
 } from '../../src/shared/protocol';
 import type { Conn } from './conn';
+import { nativeSave } from './native';
 import { $, copyText, fmtBytes, toast } from './ui';
 
 let conn: Conn;
@@ -162,7 +163,15 @@ function downloadRemote(f: SharedFile, label: HTMLElement): void {
 }
 
 function saveBlob(name: string, parts: BlobPart[]): void {
-  const url = URL.createObjectURL(new Blob(parts));
+  const blob = new Blob(parts);
+  // In the Android app, blob links can't be downloaded; the app saves the bytes itself.
+  void nativeSave(name, blob).then((done) => {
+    if (!done) saveBlobInBrowser(name, blob);
+  });
+}
+
+function saveBlobInBrowser(name: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = name;

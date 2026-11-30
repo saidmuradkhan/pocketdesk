@@ -79,6 +79,37 @@
       <ul id="received" class="list"><li class="muted">Nothing yet</li></ul>
     </section>
 
+    <section class="card integrations">
+      <h2>Integrations</h2>
+
+      <details id="int-claude">
+        <summary><span>🤖 Claude Code</span><span id="claude-state" class="pill">Off</span></summary>
+        <p class="muted small">See your Claude Code sessions on the phone and answer its permission prompts (Allow / Deny)
+          from there. PocketDesk adds hooks to <code>~/.claude/settings.json</code> (a backup is kept) and removes them when you turn it off.
+          Restart running Claude Code sessions afterwards.</p>
+        <button id="claude-toggle">Connect Claude Code</button>
+      </details>
+
+      <details id="int-push">
+        <summary><span>🪝 Webhooks</span></summary>
+        <p class="muted small">Scripts, CI or a home server can show values and notifications on the phone. POST JSON to:</p>
+        <div class="copy-row"><code id="push-url"></code><button id="push-copy" class="ghost">Copy</button></div>
+        <pre class="example" id="push-example"></pre>
+        <label><input type="checkbox" id="push-lan" /> Accept webhooks from other devices on my network</label>
+        <button id="push-regen" class="ghost">New webhook key</button>
+      </details>
+
+      <details id="int-ha">
+        <summary><span>🏠 Home Assistant</span><span id="ha-state" class="pill">Off</span></summary>
+        <p class="muted small">Deck buttons and panel widgets can control your home. The token stays on this PC.
+          Create one in Home Assistant → your profile → Security → Long-lived access tokens.</p>
+        <input id="ha-url" type="url" placeholder="http://homeassistant.local:8123" spellcheck="false" />
+        <input id="ha-token" type="password" placeholder="Long-lived access token" autocomplete="off" />
+        <div class="row left"><button id="ha-save">Save &amp; test</button><button id="ha-remove" class="ghost">Remove</button></div>
+        <p id="ha-result" class="small muted"></p>
+      </details>
+    </section>
+
     <section class="card settings">
       <label><input type="checkbox" id="clip" /> Share PC clipboard with phone</label>
       <label><input type="checkbox" id="autostart" /> Start PocketDesk when I log in</label>
@@ -86,7 +117,8 @@
 
     <footer class="muted small">
       Closing this window keeps PocketDesk running in the tray.
-      <a href="https://github.com/saidmuradkhan/pocketdesk" id="gh">Source on GitHub</a>
+      <a href="https://github.com/saidmuradkhan/pocketdesk" id="gh">Source on GitHub</a> ·
+      <a href="https://github.com/saidmuradkhan/pocketdesk/releases/latest" id="apk">Android app</a>
     </footer>
     <script src="app.js"></script>
   </body>

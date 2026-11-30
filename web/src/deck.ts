@@ -9,9 +9,20 @@ let conn: Conn;
 
 const rid = () => Math.random().toString(36).slice(2, 10);
 
+const deckListeners: (() => void)[] = [];
+
 export function setDeck(list: DeckButton[]): void {
   buttons = list;
   render();
+  for (const l of deckListeners) l();
+}
+
+/** The deck buttons, for the panel's "Deck buttons" widget. */
+export function deckButtons(): readonly DeckButton[] {
+  return buttons;
+}
+export function onDeckChange(fn: () => void): void {
+  deckListeners.push(fn);
 }
 
 function save(): void {
@@ -124,6 +135,9 @@ function openEditor(i: number): void {
   field<HTMLInputElement>('url').value = b.action.kind === 'url' ? b.action.url : '';
   field<HTMLInputElement>('target').value = b.action.kind === 'open' ? b.action.target : '';
   field<HTMLSelectElement>('media').value = b.action.kind === 'media' ? b.action.action : 'play';
+  field<HTMLTextAreaElement>('steps').value = b.action.kind === 'macro' ? b.action.steps : '';
+  field<HTMLInputElement>('service').value = b.action.kind === 'ha' ? b.action.service : '';
+  field<HTMLInputElement>('entity').value = b.action.kind === 'ha' ? b.action.entity : '';
   showFieldsFor(b.action.kind);
   const dlg = $<HTMLDialogElement>('editor');
   dlg.returnValue = ''; // so closing with Esc / back gesture doesn't repeat the last action
@@ -145,6 +159,16 @@ function readEditor(): DeckButton {
       break;
     case 'open':
       action = { kind, target: field<HTMLInputElement>('target').value.trim() };
+      break;
+    case 'macro':
+      action = { kind, steps: field<HTMLTextAreaElement>('steps').value };
+      break;
+    case 'ha':
+      action = {
+        kind,
+        service: field<HTMLInputElement>('service').value.trim(),
+        entity: field<HTMLInputElement>('entity').value.trim(),
+      };
       break;
     default:
       action = { kind: 'media', action: field<HTMLSelectElement>('media').value as MediaAction };

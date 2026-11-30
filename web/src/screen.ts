@@ -2,6 +2,7 @@
 // Browsers only allow full screen after a user gesture, so "auto" means: on the first tap.
 // Orientation lock works on Android (Chrome, Samsung Internet) while in full screen;
 // iPhone Safari supports neither, so we fall back to friendly hints there.
+import { nativeApp } from './native';
 import { $, settings, toast } from './ui';
 
 type FsDoc = Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => Promise<void> };
@@ -40,6 +41,7 @@ async function exitFull(): Promise<void> {
 
 async function rotate(): Promise<void> {
   const target = isLandscape() ? 'portrait' : 'landscape';
+  if (nativeApp) return nativeApp.setOrientation(target);
   const o = screen.orientation as Orient | undefined;
   if (o?.lock) {
     await enterFull(); // lock() requires full screen on Android
@@ -59,7 +61,7 @@ async function rotate(): Promise<void> {
 
 function updateButtons(): void {
   const fsBtn = $('fs-btn');
-  fsBtn.hidden = !fsSupported() || standalone();
+  fsBtn.hidden = !fsSupported() || standalone() || !!nativeApp; // the app is always full screen
   fsBtn.classList.toggle('on', isFull());
   fsBtn.setAttribute('aria-label', isFull() ? 'Exit full screen' : 'Full screen');
 }
@@ -69,7 +71,7 @@ export function initScreen(): void {
   document.addEventListener(
     'pointerup',
     (e) => {
-      if (!settings.autoFs || isFull() || !fsSupported() || standalone()) return;
+      if (!settings.autoFs || isFull() || !fsSupported() || standalone() || nativeApp) return;
       if ((e.target as Element).closest('#fs-btn, dialog')) return;
       void enterFull();
     },

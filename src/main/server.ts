@@ -23,7 +23,39 @@ export interface ServerOptions {
   webRoot: string;
   receiveDir: string;
   getToken: () => string;
+  /** JSON APIs for local tools (Claude Code hooks, webhooks). Returns the status and body to send. */
+  api?: (req: ApiRequest) => Promise<{ status: number; body?: unknown }>;
 }
+
+export interface ApiRequest {
+  path: string;
+  query: URLSearchParams;
+  headers: http.IncomingHttpHeaders;
+  body: unknown;
+  /** The request came from this computer (127.0.0.1 / ::1). */
+  local: boolean;
+}
+
+const MAX_API_BODY = 1024 * 1024;
+
+async function readJson(req: http.IncomingMessage): Promise<unknown> {
+  let size = 0;
+  const parts: Buffer[] = [];
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > MAX_API_BODY) throw Object.assign(new Error('Body too large'), { status: 413 });
+    parts.push(chunk as Buffer);
+  }
+  const text = Buffer.concat(parts).toString('utf8');
+  if (!text.trim()) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw Object.assign(new Error('Body must be JSON'), { status: 400 });
+  }
+}
+
+const isLoopback = (a?: string) => a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1';
 
 interface Shared extends SharedFile {
   path: string;
@@ -179,6 +211,21 @@ export class LocalServer extends EventEmitter {
     const url = new URL(req.url ?? '/', 'http://x');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
+
+    if (this.opts.api && req.method === 'POST' && (url.pathname.startsWith('/api/ai/') || url.pathname === '/api/push')) {
+      let out: { status: number; body?: unknown };
+      try {
+        const body = await readJson(req);
+        out = await this.opts.api({ path: url.pathname, query: url.searchParams, headers: req.headers, body, local: isLoopback(req.socket.remoteAddress) });
+      } catch (e) {
+        const status = (e as { status?: number }).status ?? 500;
+        out = { status, body: { error: e instanceof Error ? e.message : String(e) } };
+      }
+      if (res.destroyed) return;
+      if (out.body === undefined) return void res.writeHead(out.status).end();
+      res.writeHead(out.status, { 'Content-Type': 'application/json' }).end(JSON.stringify(out.body));
+      return;
+    }
 
     if (url.pathname === '/api/upload' && req.method === 'POST') {
       if (!this.checkToken(req.headers['x-token'] as string)) return void res.writeHead(401).end();

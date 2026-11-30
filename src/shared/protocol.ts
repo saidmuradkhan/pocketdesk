@@ -9,7 +9,11 @@ export type DeckAction =
   | { kind: 'text'; text: string }
   | { kind: 'url'; url: string }
   | { kind: 'open'; target: string } // app name, path or URI
-  | { kind: 'media'; action: MediaAction };
+  | { kind: 'media'; action: MediaAction }
+  // One step per line: "key mod+c", "text hello", "wait 500", "open notepad", "url https://…", "media play"
+  | { kind: 'macro'; steps: string }
+  // Home Assistant service call, e.g. service "light.toggle" on entity "light.desk"
+  | { kind: 'ha'; service: string; entity: string };
 
 export interface DeckButton {
   id: string;
@@ -31,6 +35,101 @@ export interface Stats {
   uptime: number; // s
 }
 
+export interface Audio {
+  vol: number | null; // 0..1, null when unsupported
+  muted: boolean;
+  mic: number | null;
+  micMuted: boolean;
+}
+
+export interface NowPlaying {
+  title: string;
+  artist: string;
+  album: string;
+  app: string;
+  playing: boolean;
+  position: number | null; // s
+  duration: number | null; // s
+}
+
+export interface Proc {
+  pid: number;
+  name: string;
+  cpu: number; // %
+  mem: number; // bytes
+}
+
+/** A value pushed to the PC by a webhook, shown by "Webhook" widgets. */
+export interface HookValue {
+  id: string;
+  title: string;
+  value: string;
+  unit: string;
+  at: number; // ms epoch
+}
+
+export interface HaState {
+  state: string;
+  name: string;
+  unit: string;
+}
+
+// ---- AI coding sessions (Claude Code, Codex)
+export type AiAgent = 'claude' | 'codex';
+export interface AiSession {
+  id: string;
+  agent: AiAgent;
+  project: string; // folder name
+  cwd: string;
+  state: 'working' | 'waiting' | 'idle';
+  detail: string; // last prompt or tool, shortened
+  updated: number; // ms epoch
+}
+export interface AiPrompt {
+  id: string;
+  sessionId: string;
+  agent: AiAgent;
+  project: string;
+  tool: string;
+  detail: string; // the command, file path or other input, shortened
+  created: number;
+  expires: number;
+}
+
+// ---- Desk panel layout (stored on the PC so every phone shows the same pages)
+export type WidgetType =
+  | 'clock'
+  | 'weather'
+  | 'cpu'
+  | 'ram'
+  | 'gpu'
+  | 'net'
+  | 'disk'
+  | 'battery'
+  | 'nowplaying'
+  | 'volume'
+  | 'ai'
+  | 'pomodoro'
+  | 'timer'
+  | 'hook'
+  | 'ha'
+  | 'buttons'
+  | 'procs'
+  | 'links';
+/** s = 1×1, w = 2×1, m = 2×2, l = full width × 2 */
+export type WidgetSize = 's' | 'w' | 'm' | 'l';
+export interface Widget {
+  id: string;
+  type: WidgetType;
+  size: WidgetSize;
+  opts?: Record<string, string>;
+}
+export interface PanelPage {
+  id: string;
+  name: string;
+  widgets: Widget[];
+}
+
 export interface SharedFile {
   id: string;
   name: string;
@@ -50,6 +149,14 @@ export type ClientMsg =
   | { t: 'deck.reset' }
   | { t: 'clip.set'; text: string }
   | { t: 'stats'; on: boolean }
+  | { t: 'live'; on: boolean } // audio levels and now playing (deck media bar, panel)
+  | { t: 'audio.set'; what: 'vol' | 'mic'; value?: number; mute?: boolean | 'toggle' }
+  | { t: 'procs' }
+  | { t: 'proc.kill'; pid: number }
+  | { t: 'panel.save'; pages: PanelPage[] }
+  | { t: 'ai.answer'; id: string; allow: boolean }
+  | { t: 'ha.call'; service: string; entity: string }
+  | { t: 'open.url'; url: string } // a Links widget: open a site / video / song on the PC
   // File transfer over the internet relay (on Wi-Fi the phone uses plain HTTP instead).
   | { t: 'up.start'; id: string; name: string; size: number }
   | { t: 'up.chunk'; id: string; seq: number; data: string } // base64url
@@ -68,6 +175,10 @@ export type ServerMsg =
       deck: DeckButton[];
       files: SharedFile[];
       clip: string | null;
+      panel: PanelPage[];
+      hooks: HookValue[];
+      ai: { sessions: AiSession[]; prompts: AiPrompt[] };
+      ha: boolean; // Home Assistant is set up on the PC
     }
   | { t: 'deck'; buttons: DeckButton[] }
   | { t: 'stats'; stats: Stats }
@@ -75,6 +186,14 @@ export type ServerMsg =
   | { t: 'files'; files: SharedFile[] }
   | { t: 'toast'; text: string }
   | { t: 'error'; text: string }
+  | { t: 'audio'; audio: Audio }
+  | { t: 'np'; np: NowPlaying | null }
+  | { t: 'procs'; procs: Proc[] }
+  | { t: 'panel'; pages: PanelPage[] }
+  | { t: 'hooks'; hooks: HookValue[] }
+  | { t: 'notify'; title: string; text: string }
+  | { t: 'ha'; states: Record<string, HaState> }
+  | { t: 'ai'; sessions: AiSession[]; prompts: AiPrompt[] }
   | { t: 'revoked' } // the pairing code changed: the phone must scan again
   | { t: 'up.ack'; id: string; seq: number }
   | { t: 'up.done'; id: string; name: string }

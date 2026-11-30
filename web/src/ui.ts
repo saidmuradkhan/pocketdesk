@@ -43,7 +43,11 @@ function num(key: string, def: number): number {
 }
 
 export function buzz(ms = 8): void {
-  if (settings.haptics && 'vibrate' in navigator) navigator.vibrate(ms);
+  if (!settings.haptics) return;
+  // The Android app vibrates natively (WebView has no navigator.vibrate).
+  const app = (window as Window & { PocketDeskApp?: { vibrate(ms: number): void } }).PocketDeskApp;
+  if (app) app.vibrate(Math.max(10, ms));
+  else if ('vibrate' in navigator) navigator.vibrate(ms);
 }
 
 export function fmtBytes(n: number): string {

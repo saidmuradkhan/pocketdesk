@@ -11,6 +11,7 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
   padding: 18px;
@@ -64,6 +65,19 @@ select { max-width: 220px; }
 .list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .settings label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 footer { text-align: center; }
+.integrations details { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+.integrations details > *:not(summary) { margin-top: 8px; }
+.integrations summary { display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-weight: 600; list-style: none; }
+.integrations summary::-webkit-details-marker { display: none; }
+.integrations input[type=url], .integrations input[type=password] {
+  width: 100%; display: block; font: inherit; font-size: 13px; color: var(--text); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px;
+}
+.integrations label { display: flex; gap: 8px; align-items: center; font-size: 13px; cursor: pointer; }
+.copy-row { display: flex; gap: 8px; align-items: center; }
+.copy-row code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--bg); padding: 6px 8px; border-radius: 8px; }
+.example { font-size: 11px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; white-space: pre-wrap; word-break: break-all; color: var(--muted); margin: 0; }
+.row.left { justify-content: flex-start; }
 footer a { color: var(--accent2); margin-left: 6px; }
 .pane { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
 .pane[hidden] { display: none; }

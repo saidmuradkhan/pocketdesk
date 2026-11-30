@@ -53,6 +53,7 @@ function render(s) {
   );
 
   renderRemote(s.remote);
+  renderIntegrations(s.integrations);
 
   const rec = $('received');
   rec.replaceChildren(...(s.received.length ? s.received.map((n) => li(n)) : [li('Nothing yet')]));
@@ -97,7 +98,7 @@ function renderRemote(r) {
         ? `● Relay connected · ${phones}`
         : r.status === 'error'
           ? `Can't reach the relay (${r.error}). Retrying…`
-          : 'Connecting to the relay…`;
+          : 'Connecting to the relay…';
     st.className = 'small ' + (r.status === 'online' ? 'ok' : r.status === 'error' ? 'bad' : 'muted');
   }
 }
@@ -108,6 +109,47 @@ $('relay-save').onclick = async () => {
   const ok = await api.setRelayUrl($('relay-url').value);
   if (!ok) return alert('Enter an https:// address, for example https://pocketdesk-relay.you.workers.dev');
   relayEdited = false;
+};
+
+// ---- integrations
+let lastPushUrl = '';
+function renderIntegrations(i) {
+  const c = i.claude;
+  $('claude-state').textContent = c.installed ? (c.sessions ? `${c.sessions} session${c.sessions > 1 ? 's' : ''}` : 'Connected') : 'Off';
+  $('claude-state').classList.toggle('on', c.installed);
+  $('claude-toggle').textContent = c.installed ? 'Disconnect Claude Code' : 'Connect Claude Code';
+  $('claude-toggle').className = c.installed ? 'ghost' : '';
+
+  const url = i.push.fromLan ? i.push.lanUrl : i.push.url;
+  lastPushUrl = url;
+  $('push-url').textContent = url;
+  $('push-lan').checked = i.push.fromLan;
+  $('push-example').textContent =
+    `curl -X POST "${url}" -H "Content-Type: application/json" -d '{"id":"build","title":"CI","value":"passing"}'\n` +
+    `curl -X POST "${url}" -H "Content-Type: application/json" -d '{"title":"NAS","notify":"Backup finished"}'`;
+
+  $('ha-state').textContent = i.ha.url && i.ha.hasToken ? 'Connected' : 'Off';
+  $('ha-state').classList.toggle('on', !!(i.ha.url && i.ha.hasToken));
+  if (document.activeElement !== $('ha-url')) $('ha-url').value = i.ha.url;
+  $('ha-token').placeholder = i.ha.hasToken ? 'Token saved (leave empty to keep it)' : 'Long-lived access token';
+}
+$('claude-toggle').onclick = () => api.claudeHooks($('claude-toggle').textContent.startsWith('Connect'));
+$('push-copy').onclick = () => {
+  api.copyText(lastPushUrl);
+  $('push-copy').textContent = 'Copied';
+  setTimeout(() => ($('push-copy').textContent = 'Copy'), 1200);
+};
+$('push-lan').onchange = (e) => api.pushLan(e.target.checked);
+$('push-regen').onclick = () => {
+  if (confirm('Create a new webhook key? Scripts using the old address will stop working.')) api.pushRegen();
+};
+$('ha-save').onclick = async () => {
+  $('ha-result').textContent = 'Testing…';
+  $('ha-result').textContent = await api.setHa($('ha-url').value, $('ha-token').value);
+  $('ha-token').value = '';
+};
+$('ha-remove').onclick = async () => {
+  $('ha-result').textContent = await api.setHa('', '');
 };
 
 api.onState(render);
@@ -122,10 +164,12 @@ $('ask-perm').onclick = () => api.askAccessibility();
 $('regen').onclick = () => {
   if (confirm('Create a new pairing code? Every connected phone will need to scan again.')) api.regenToken();
 };
-$('gh').onclick = (e) => {
-  e.preventDefault();
-  api.openExternal(e.target.href);
-};
+for (const id of ['gh', 'apk']) {
+  $(id).onclick = (e) => {
+    e.preventDefault();
+    api.openExternal(e.target.href);
+  };
+}
 
 const drop = $('drop');
 ['dragenter', 'dragover'].forEach((ev) =>

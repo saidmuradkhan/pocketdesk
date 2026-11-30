@@ -6,8 +6,8 @@
 
 <p align="center">
   <b>Siyirmədə qalan köhnə telefonunu kompüter üçün idarəetmə panelinə çevir.</b><br/>
-  Qısayol düymələri · touchpad və klaviatura · canlı PC göstəriciləri · clipboard və fayl ötürmə<br/>
-  Windows · macOS · Linux &nbsp;|&nbsp; Android · iPhone — telefona heç nə quraşdırmaq lazım deyil.
+  Masa paneli · AI coding icazələri · qısayol düymələri · touchpad · canlı göstəricilər · fayl ötürmə · hər yerdən idarə<br/>
+  Windows · macOS · Linux &nbsp;|&nbsp; Android app və ya istənilən telefon brauzeri (iPhone da)
 </p>
 
 <p align="center"><a href="README.md">🇬🇧 English</a></p>
@@ -18,7 +18,12 @@
 
 | | |
 |---|---|
+| 🪟 **Masa paneli** | Masada dayanan telefon üçün swipe ilə dəyişən səhifələr: saat, hava, CPU / GPU / RAM / şəbəkə qrafikləri, hazırda çalan mahnı, səs və mikrofon, AI sessiyaları, pomodoro, taymer, webhook dəyərləri, Home Assistant və s. Səhifələri və şablonları birbaşa telefondan dəyiş. Widget-lər istənilən ekran ölçüsünə sığmaq üçün kiçilir. |
+| 🔗 **Linklər** | Sevdiyin YouTube mahnılarını, saytları və ya Google axtarışlarını panelə qoy — bir toxunuşla PC-də açılır. |
+| 🤖 **AI coding** | Claude Code sessiyalarını canlı gör və onun icazə sorğularına (**Allow** / **Deny**) telefondan cavab ver — klaviaturadan uzaqda olanda uzun tapşırıq dayanıb qalmasın. |
 | 🎛️ **Deck** | Stream Deck tipli düymələr: klaviatura qısayolları, mətn yazmaq, sayt açmaq, proqram/fayl açmaq, media düymələri. Düymələri birbaşa telefondan əlavə edir, dəyişir, rəngləyir və yerini dəyişirsən. |
+| 🔊 **İdarə** | Sistem səsi və mikrofonu söndürmək, çoxaddımlı makrolar, proseslər siyahısı və "proqramı bağla", Home Assistant düymələri. |
+| 🪝 **Avtomatlaşdırma** | Skriptlər, CI və ya ev serveri bir HTTP sorğusu ilə telefona dəyər və bildiriş göndərə bilər. |
 | 🖱️ **Touchpad** | Bir barmaqla hərəkət, toxunuşla klik, iki barmaqla toxunuş — sağ klik, iki barmaqla scroll, iki dəfə toxunub saxlamaqla sürükləmək. Esc/Tab/oxlar/Win/⌘ düymələri olan klaviatura. |
 | 📈 **Stats** | Canlı CPU (tarixçə ilə), RAM, GPU, temperatur, disk, şəbəkə sürəti, batareya və uptime. |
 | 🔁 **Transfer** | PC clipboard-unu telefona köçür, telefondan mətni PC clipboard-una göndər (və ya birbaşa yazdır), şəkil/faylları PC-yə yüklə, PC-nin paylaşdığı faylları yüklə. |
@@ -30,11 +35,24 @@
 1. **[Releases](https://github.com/saidmuradkhan/pocketdesk/releases)** bölməsindən kompüterin üçün installer-i yüklə və quraşdır.
 2. PocketDesk QR kodlu pəncərə açır (həmçinin tray / menu bar-da işləyir).
 3. Telefonun kamerası ilə QR kodu oxut. Hazırdır.
-4. İstəsən, telefon brauzerində **Ana ekrana əlavə et** seç — app kimi açılacaq.
+4. **Android**-də app-i quraşdır ([Releases](https://github.com/saidmuradkhan/pocketdesk/releases/latest) bölməsindən `PocketDesk-x.y.z.apk`),
+   aç və **Scan QR code** bas. Həmişə tam ekran olur, ekran sönmür, toxunanda titrəyir.
+   iPhone-da (və ya app olmadan) brauzerdə **Ana ekrana əlavə et** seç.
 5. Evdən kənardasan? Desktop pəncərəsində **Anywhere** tabını aç, yandır və o QR kodu bir dəfə oxut.
 
 > **Windows:** soruşanda firewall-da icazə ver (Private networks).
 > **macOS:** **Accessibility** icazəsi ver (System Settings → Privacy & Security). App hələ imzalanmayıb: ilk dəfə sağ klik → **Open**.
+
+## İnteqrasiyalar
+
+Hamısı istəyə bağlıdır və desktop pəncərəsinin **Integrations** bölməsində qurulur.
+
+- **Claude Code:** *Connect Claude Code* `~/.claude/settings.json`-a HTTP hook-lar əlavə edir (ehtiyat nüsxə saxlanılır).
+  İcazə sorğusu telefona gəlir; ~110 saniyədə cavab olmasa, Claude Code adi qaydada terminalda soruşur.
+- **Webhook-lar:** desktop pəncərəsində göstərilən ünvana JSON göndər, məs.
+  `{"id":"build","title":"CI","value":"passing"}` və ya `{"title":"NAS","notify":"Backup bitdi"}`.
+- **Home Assistant:** ünvanı və long-lived access token-i yaz. Token yalnız PC-də qalır.
+- **Makrolar:** hər sətirdə bir addım — `key mod+l`, `text github.com`, `key enter`, `wait 500`, `media play`.
 
 ## İnkişaf
 
@@ -68,6 +86,11 @@ Bu ünvanı desktop pəncərəsində **Anywhere → Relay server** xanasına yaz
 - **Anywhere** rejimi default olaraq söndürülüb. Pairing kodu URL-in fragment hissəsində qalır və serverə getmir.
   Ondan otaq id-si (SHA-256) və AES-256-GCM açarı (HKDF) törədilir, ona görə relay yalnız şifrəli məlumat ötürür.
   Telefon səhifəsini də relay verdiyi üçün onu idarə edənə etibar etməlisən — tam nəzarət üçün öz relay-ini qur.
+
+## Təşəkkür
+
+Masa paneli, AI icazələri, Control Deck və avtomatlaşdırma ideyaları [PhoneBox](https://github.com/ersinkoc/phonebox)
+(MIT) layihəsindən ilhamlanıb. PocketDesk TypeScript-də ayrıca yazılmış həlldir və telefona app quraşdırmaq tələb etmir.
 
 ## Lisenziya
 

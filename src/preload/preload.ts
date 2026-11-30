@@ -19,6 +19,11 @@ contextBridge.exposeInMainWorld('pocketdesk', {
   regenToken: () => ipcRenderer.invoke('regen-token'),
   setRemote: (on: boolean) => ipcRenderer.invoke('set-remote', on),
   setRelayUrl: (url: string) => ipcRenderer.invoke('set-relay-url', url),
+  claudeHooks: (on: boolean) => ipcRenderer.invoke('claude-hooks', on),
+  pushLan: (on: boolean) => ipcRenderer.invoke('push-lan', on),
+  pushRegen: () => ipcRenderer.invoke('push-regen'),
+  copyText: (text: string) => ipcRenderer.invoke('copy-text', text),
+  setHa: (url: string, token: string) => ipcRenderer.invoke('set-ha', url, token),
   askAccessibility: () => ipcRenderer.invoke('ask-accessibility'),
   openExternal: (url: string) => ipcRenderer.invoke('open-external', url),
 });
