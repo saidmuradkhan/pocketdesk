@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Turn the old phone in your drawer into a control deck for your computer.</b><br/>
-  Desk panel · AI coding prompts · shortcut buttons · touchpad · live stats · file transfer · control from anywhere<br/>
+  Desk panel · AI coding prompts · shortcut buttons · touchpad · screen view · live stats · file transfer · control from anywhere<br/>
   Windows · macOS · Linux &nbsp;|&nbsp; Android app or any phone browser (iPhone too)
 </p>
 
@@ -28,6 +28,7 @@
 | 🖱️ **Touchpad** | Move with one finger, tap to click, two-finger tap for right-click, two-finger scroll, double-tap-and-hold to drag. Built-in keyboard with Esc/Tab/arrows/Win/⌘ keys. |
 | 📈 **Stats** | Live CPU (with history), RAM, GPU, temperature, disk, network speed, battery and uptime. |
 | 🔁 **Transfer** | See the PC clipboard and copy it to your phone, send text to the PC clipboard (or type it), upload photos/files to the PC, download files the PC shares. |
+| 🖥️ **Screen** | See the PC's screen on the phone and use it by touch: tap to click, two quick taps to double-click, long-press for right-click, drag to drag, pinch to zoom, two fingers to scroll. Works on Wi-Fi and from anywhere. |
 | 🌍 **Anywhere** | Optional: control your PC from mobile data or another city through a relay. Messages are end-to-end encrypted, so the relay can't read them. |
 | 🔒 **Private** | On Wi-Fi nothing leaves your network. No account, no tracking. Each phone pairs with a secret code from a QR scan. |
 
@@ -37,7 +38,7 @@
  Phone (browser / home-screen app)  ── same Wi-Fi ──►  PocketDesk desktop app (tray)
         │                                                    ▲
         └── anywhere: HTTPS ──► relay (Cloudflare) ──────────┘  end-to-end encrypted
-  Deck · Touchpad · Stats · Transfer                    local HTTP + WebSocket server
+  Deck · Touchpad · Screen · Stats                    local HTTP + WebSocket server
                                                         ├─ robotjs → mouse, keyboard, media keys
                                                         ├─ systeminformation → stats
                                                         └─ clipboard · files · app launcher
@@ -57,7 +58,7 @@ In **Anywhere** mode the phone opens the UI from the relay instead, and both sid
 5. Away from home? Open the **Anywhere** tab in the desktop window, turn it on and scan that QR code once.
 
 > **Windows:** allow PocketDesk through the firewall when asked (Private networks).
-> **macOS:** grant **Accessibility** access when asked (System Settings → Privacy & Security), so it can control the mouse and keyboard. The app is not signed yet: right-click → **Open** the first time.
+> **macOS:** grant **Accessibility** access when asked (System Settings → Privacy & Security), so it can control the mouse and keyboard, and **Screen Recording** access for the Screen tab. The app is not signed yet: right-click → **Open** the first time.
 
 ## Integrations
 
@@ -156,6 +157,11 @@ scripts/       Icon generator
   you have to trust whoever runs it — for full control, deploy your own (see above).
 - A paired phone can press keys and open apps on your computer, so treat the QR code like a password.
 - PC clipboard sharing can be switched off in the desktop window.
+- **Screen view** sends video straight from the PC to the phone over WebRTC (encrypted with DTLS-SRTP; the
+  connection setup goes through the end-to-end encrypted channel, so the relay can't intercept it). Public STUN
+  servers (Cloudflare, Google) help the two find each other. When no direct path exists, JPEG frames go through
+  the same encrypted channel as everything else. Only one phone can watch at a time, the PC shows a notification
+  and a Stop button while it does, and **Let paired phones view this screen** in the desktop window turns it off.
 - The Claude Code and webhook endpoints have their own secrets (separate from the pairing code) and, by default, only
   accept requests from this PC. A paired phone can close processes on the PC (system processes are refused).
 - The Weather widget asks [Open-Meteo](https://open-meteo.com) for the forecast, directly from the phone.
@@ -168,7 +174,7 @@ scripts/       Icon generator
 - [ ] Codex and other AI coding agents
 - [ ] AI assistant: "open Spotify and set volume to 30%"
 - [ ] Deck pages and per-app profiles, import/export
-- [ ] Screen preview
+- [x] Screen view with touch control
 
 ## Thanks
 

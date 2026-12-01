@@ -93,3 +93,5 @@ input[type=url] {
   flex: 1; min-width: 0; font: inherit; font-size: 13px; color: var(--text); background: var(--bg);
   border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px;
 }
+
+.card.live { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-color: #ef4444; background: color-mix(in srgb, #ef4444 14%, transparent); }

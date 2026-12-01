@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Siyirmədə qalan köhnə telefonunu kompüter üçün idarəetmə panelinə çevir.</b><br/>
-  Masa paneli · AI coding icazələri · qısayol düymələri · touchpad · canlı göstəricilər · fayl ötürmə · hər yerdən idarə<br/>
+  Masa paneli · AI coding icazələri · qısayol düymələri · touchpad · ekran görüntüsü · canlı göstəricilər · fayl ötürmə · hər yerdən idarə<br/>
   Windows · macOS · Linux &nbsp;|&nbsp; Android app və ya istənilən telefon brauzeri (iPhone da)
 </p>
 
@@ -24,6 +24,7 @@
 | 🎛️ **Deck** | Stream Deck tipli düymələr: klaviatura qısayolları, mətn yazmaq, sayt açmaq, proqram/fayl açmaq, media düymələri. Düymələri birbaşa telefondan əlavə edir, dəyişir, rəngləyir və yerini dəyişirsən. |
 | 🔊 **İdarə** | Sistem səsi və mikrofonu söndürmək, çoxaddımlı makrolar, proseslər siyahısı və "proqramı bağla", Home Assistant düymələri. |
 | 🪝 **Avtomatlaşdırma** | Skriptlər, CI və ya ev serveri bir HTTP sorğusu ilə telefona dəyər və bildiriş göndərə bilər. |
+| 🖥️ **Ekran** | PC-nin ekranını telefonda gör və toxunaraq idarə et: toxunuş — klik, iki sürətli toxunuş — iki dəfə klik, basıb saxlamaq — sağ klik, sürükləmək, iki barmaqla zoom və scroll. Həm Wi-Fi-da, həm uzaqdan işləyir. |
 | 🖱️ **Touchpad** | Bir barmaqla hərəkət, toxunuşla klik, iki barmaqla toxunuş — sağ klik, iki barmaqla scroll, iki dəfə toxunub saxlamaqla sürükləmək. Esc/Tab/oxlar/Win/⌘ düymələri olan klaviatura. |
 | 📈 **Stats** | Canlı CPU (tarixçə ilə), RAM, GPU, temperatur, disk, şəbəkə sürəti, batareya və uptime. |
 | 🔁 **Transfer** | PC clipboard-unu telefona köçür, telefondan mətni PC clipboard-una göndər (və ya birbaşa yazdır), şəkil/faylları PC-yə yüklə, PC-nin paylaşdığı faylları yüklə. |
@@ -41,7 +42,7 @@
 5. Evdən kənardasan? Desktop pəncərəsində **Anywhere** tabını aç, yandır və o QR kodu bir dəfə oxut.
 
 > **Windows:** soruşanda firewall-da icazə ver (Private networks).
-> **macOS:** **Accessibility** icazəsi ver (System Settings → Privacy & Security). App hələ imzalanmayıb: ilk dəfə sağ klik → **Open**.
+> **macOS:** **Accessibility** icazəsi ver (System Settings → Privacy & Security), Ekran tabı üçün isə **Screen Recording** icazəsi. App hələ imzalanmayıb: ilk dəfə sağ klik → **Open**.
 
 ## İnteqrasiyalar
 
@@ -86,6 +87,9 @@ Bu ünvanı desktop pəncərəsində **Anywhere → Relay server** xanasına yaz
 - **Anywhere** rejimi default olaraq söndürülüb. Pairing kodu URL-in fragment hissəsində qalır və serverə getmir.
   Ondan otaq id-si (SHA-256) və AES-256-GCM açarı (HKDF) törədilir, ona görə relay yalnız şifrəli məlumat ötürür.
   Telefon səhifəsini də relay verdiyi üçün onu idarə edənə etibar etməlisən — tam nəzarət üçün öz relay-ini qur.
+- **Ekran görüntüsü** WebRTC ilə birbaşa PC-dən telefona gedir (DTLS-SRTP ilə şifrəli; bağlantının qurulması da
+  şifrəli kanaldan keçir). Birbaşa yol tapılmasa, JPEG kadrları eyni şifrəli kanalla göndərilir. Eyni anda yalnız bir
+  telefon baxa bilər, PC-də bildiriş və **Stop** düyməsi görünür; desktop pəncərəsindən tam söndürmək olar.
 
 ## Təşəkkür
 

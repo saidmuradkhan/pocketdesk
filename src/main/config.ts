@@ -25,6 +25,8 @@ export interface Config {
   /** Accept webhooks from other devices on the network, not just this PC. */
   pushFromLan: boolean;
   ha: HaConfig;
+  /** Let paired phones view this screen. */
+  screenShare: boolean;
 }
 
 const file = () => path.join(app.getPath('userData'), 'config.json');
@@ -45,6 +47,7 @@ function defaults(): Config {
     pushKey: newToken(),
     pushFromLan: false,
     ha: { url: '', token: '' },
+    screenShare: true,
   };
 }
 

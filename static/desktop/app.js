@@ -52,6 +52,8 @@ function render(s) {
     }),
   );
 
+  $('scr-allow').checked = s.screen.enabled;
+  $('scr-live').hidden = !s.screen.viewing;
   renderRemote(s.remote);
   renderIntegrations(s.integrations);
 
@@ -161,6 +163,8 @@ $('clip').onchange = (e) => api.setClipboardSync(e.target.checked);
 $('autostart').onchange = (e) => api.setAutoStart(e.target.checked);
 $('address').onchange = (e) => api.setAddress(e.target.value);
 $('ask-perm').onclick = () => api.askAccessibility();
+$('scr-allow').onchange = (e) => api.setScreenShare(e.target.checked);
+$('scr-stop').onclick = () => api.stopScreen();
 $('regen').onclick = () => {
   if (confirm('Create a new pairing code? Every connected phone will need to scan again.')) api.regenToken();
 };

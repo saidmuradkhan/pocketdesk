@@ -137,34 +137,43 @@ function holdButton(el: HTMLElement, button: MouseButton): void {
 
 // ------------------------------------------------------------------ keyboard
 // Mobile keyboards (Gboard, iOS) don't send reliable key events, so diff the input's text.
-let prevText = '';
-function onKbdInput(e: Event): void {
-  const ta = e.target as HTMLTextAreaElement;
-  const cur = ta.value;
-  let i = 0;
-  while (i < prevText.length && i < cur.length && prevText[i] === cur[i]) i++;
-  const removed = prevText.length - i;
-  const added = cur.slice(i);
-  if (removed > 0) conn.send({ t: 'key', key: 'backspace', times: removed });
-  if (added) conn.send({ t: 'type', text: added });
-  prevText = cur;
-  // Trim long buffers outside of IME composition so diffs stay cheap.
-  if (cur.length > 200 && !(e as InputEvent).isComposing) {
-    ta.value = prevText = '';
-  }
-}
-
-function onKbdKey(e: KeyboardEvent): void {
-  const ta = e.target as HTMLTextAreaElement;
-  // Enter → send Enter, keep buffer clean. Backspace on an empty buffer still reaches the PC.
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    conn.send({ t: 'key', key: 'enter' });
-    ta.value = prevText = '';
-  } else if (e.key === 'Backspace' && ta.value === '') {
-    e.preventDefault();
-    conn.send({ t: 'key', key: 'backspace' });
-  }
+/** Turn a hidden textarea into a keyboard for the PC, opened and closed by `btn`. */
+export function attachKeyboard(kbd: HTMLTextAreaElement, btn: HTMLElement): void {
+  let prevText = '';
+  kbd.addEventListener('input', (e) => {
+    const cur = kbd.value;
+    let i = 0;
+    while (i < prevText.length && i < cur.length && prevText[i] === cur[i]) i++;
+    const removed = prevText.length - i;
+    const added = cur.slice(i);
+    if (removed > 0) conn.send({ t: 'key', key: 'backspace', times: removed });
+    if (added) conn.send({ t: 'type', text: added });
+    prevText = cur;
+    // Trim long buffers outside of IME composition so diffs stay cheap.
+    if (cur.length > 200 && !(e as InputEvent).isComposing) kbd.value = prevText = '';
+  });
+  kbd.addEventListener('keydown', (e) => {
+    // Enter → send Enter, keep buffer clean. Backspace on an empty buffer still reaches the PC.
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      conn.send({ t: 'key', key: 'enter' });
+      kbd.value = prevText = '';
+    } else if (e.key === 'Backspace' && kbd.value === '') {
+      e.preventDefault();
+      conn.send({ t: 'key', key: 'backspace' });
+    }
+  });
+  kbd.addEventListener('blur', () => {
+    kbd.value = prevText = '';
+    btn.classList.remove('pressed');
+  });
+  btn.addEventListener('click', () => {
+    if (document.activeElement === kbd) kbd.blur();
+    else {
+      kbd.focus();
+      btn.classList.add('pressed');
+    }
+  });
 }
 
 /** Label the OS key for the connected computer. */
@@ -184,20 +193,7 @@ export function initPad(c: Conn): void {
   holdButton($('btn-left'), 'left');
   holdButton($('btn-right'), 'right');
 
-  const kbd = $<HTMLTextAreaElement>('kbd');
-  kbd.addEventListener('input', onKbdInput);
-  kbd.addEventListener('keydown', onKbdKey);
-  kbd.addEventListener('blur', () => {
-    kbd.value = prevText = '';
-    $('kbd-btn').classList.remove('pressed');
-  });
-  $('kbd-btn').addEventListener('click', () => {
-    if (document.activeElement === kbd) kbd.blur();
-    else {
-      kbd.focus();
-      $('kbd-btn').classList.add('pressed');
-    }
-  });
+  attachKeyboard($<HTMLTextAreaElement>('kbd'), $('kbd-btn'));
 
   document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((b) => {
     // Keep the soft keyboard open when tapping special keys.

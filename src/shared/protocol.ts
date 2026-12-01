@@ -130,6 +130,21 @@ export interface PanelPage {
   widgets: Widget[];
 }
 
+/** A monitor the phone can view. */
+export interface ScreenInfo {
+  id: string;
+  label: string;
+  primary: boolean;
+}
+/** A WebRTC ICE candidate in plain JSON form. */
+export interface IceCand {
+  candidate: string;
+  sdpMid: string | null;
+  sdpMLineIndex: number | null;
+}
+/** Pointer actions on the viewed screen. x / y are 0..1 across the monitor. */
+export type PtrAction = 'move' | 'down' | 'up' | 'click' | 'right' | 'double';
+
 export interface SharedFile {
   id: string;
   name: string;
@@ -157,6 +172,13 @@ export type ClientMsg =
   | { t: 'ai.answer'; id: string; allow: boolean }
   | { t: 'ha.call'; service: string; entity: string }
   | { t: 'open.url'; url: string } // a Links widget: open a site / video / song on the PC
+  // Screen view: video over WebRTC, or JPEG frames when a direct connection isn't possible.
+  | { t: 'scr.start'; display?: string; mode: 'rtc' | 'jpeg' }
+  | { t: 'scr.stop' }
+  | { t: 'scr.answer'; sdp: string }
+  | { t: 'scr.ice'; cand: IceCand }
+  | { t: 'scr.ack' } // a JPEG frame arrived; the PC may send the next one
+  | { t: 'scr.ptr'; x: number; y: number; act: PtrAction }
   // File transfer over the internet relay (on Wi-Fi the phone uses plain HTTP instead).
   | { t: 'up.start'; id: string; name: string; size: number }
   | { t: 'up.chunk'; id: string; seq: number; data: string } // base64url
@@ -179,6 +201,7 @@ export type ServerMsg =
       hooks: HookValue[];
       ai: { sessions: AiSession[]; prompts: AiPrompt[] };
       ha: boolean; // Home Assistant is set up on the PC
+      screen: boolean; // the PC allows viewing its screen
     }
   | { t: 'deck'; buttons: DeckButton[] }
   | { t: 'stats'; stats: Stats }
@@ -194,6 +217,11 @@ export type ServerMsg =
   | { t: 'notify'; title: string; text: string }
   | { t: 'ha'; states: Record<string, HaState> }
   | { t: 'ai'; sessions: AiSession[]; prompts: AiPrompt[] }
+  | { t: 'scr.ready'; display: string; displays: ScreenInfo[]; mode: 'rtc' | 'jpeg' }
+  | { t: 'scr.offer'; sdp: string }
+  | { t: 'scr.ice'; cand: IceCand }
+  | { t: 'scr.frame'; data: string; w: number; h: number } // base64 JPEG
+  | { t: 'scr.end'; text: string }
   | { t: 'revoked' } // the pairing code changed: the phone must scan again
   | { t: 'up.ack'; id: string; seq: number }
   | { t: 'up.done'; id: string; name: string }
@@ -213,3 +241,6 @@ export const CHUNK_SIZE = 128 * 1024;
 export const CHUNK_WINDOW = 6;
 export const MAX_RELAY_UPLOAD = 2 * 1024 ** 3;
 export const MAX_RELAY_DOWNLOAD = 512 * 1024 ** 2; // the phone keeps downloads in memory
+
+/** Public STUN servers used to find a direct path between the phone and the PC. */
+export const ICE_SERVERS = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];

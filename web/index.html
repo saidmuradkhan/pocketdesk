@@ -109,6 +109,34 @@
           <textarea id="kbd" class="kbd-input" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Keyboard input"></textarea>
         </section>
 
+        <!-- SCREEN -->
+        <section id="view-screen" class="view screen-view" hidden>
+          <div id="scr-stage" class="scr-stage">
+            <div id="scr-box" class="scr-box">
+              <video id="scr-video" playsinline muted autoplay></video>
+              <img id="scr-img" alt="" hidden />
+            </div>
+            <div id="scr-msg" class="scr-msg">
+              <div>
+                <p id="scr-msg-text">Connecting to the screen…</p>
+                <button id="scr-retry" class="ghost" hidden>Try again</button>
+              </div>
+            </div>
+            <button id="scr-zoom" class="scr-zoom" hidden aria-label="Fit to screen">⤢</button>
+          </div>
+          <div class="scr-bar">
+            <select id="scr-display" hidden aria-label="Monitor"></select>
+            <span id="scr-info" class="muted small"></span>
+            <span class="grow"></span>
+            <button data-key="escape">Esc</button>
+            <button data-key="tab">Tab</button>
+            <button data-key="backspace">⌫</button>
+            <button data-key="enter">⏎</button>
+            <button id="scr-kbd" aria-label="Keyboard">⌨️</button>
+          </div>
+          <textarea id="scr-kbd-input" class="kbd-input" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Keyboard input"></textarea>
+        </section>
+
         <!-- STATS -->
         <section id="view-stats" class="view" hidden>
           <div id="stats" class="stats"><p class="muted center">Waiting for data…</p></div>
@@ -157,6 +185,7 @@
         <button data-tab="panel"><span>🪟</span>Panel</button>
         <button data-tab="deck" class="active"><span>🎛️</span>Deck</button>
         <button data-tab="pad"><span>🖱️</span>Touchpad</button>
+        <button data-tab="screen"><span>🖥️</span>Screen</button>
         <button data-tab="stats"><span>📈</span>Stats</button>
         <button data-tab="transfer"><span>🔁</span>Transfer</button>
       </nav>

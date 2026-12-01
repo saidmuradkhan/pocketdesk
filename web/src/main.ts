@@ -6,13 +6,14 @@ import { initPanel, panelNeeds, panelShown, setPanel } from './panel';
 import { initPad, setPadPlatform } from './pad';
 import { androidBrowser, APK_URL, nativeApp } from './native';
 import { initScreen } from './screen';
+import { handleScreenMsg, initScreenView, screenHello, screenOffline, screenShown } from './screenview';
 import { renderStats } from './stats';
 import { emit, pushStats, store } from './store';
 import { abortTransfers, handleTransferMsg, initTransfer, setFiles, setPcClip } from './transfer';
 import { $, settings, toast } from './ui';
 
-type Tab = 'panel' | 'deck' | 'pad' | 'stats' | 'transfer';
-const TABS: Tab[] = ['panel', 'deck', 'pad', 'stats', 'transfer'];
+type Tab = 'panel' | 'deck' | 'pad' | 'screen' | 'stats' | 'transfer';
+const TABS: Tab[] = ['panel', 'deck', 'pad', 'screen', 'stats', 'transfer'];
 
 // Offer the Android app to Android phones that use a browser tab.
 document.querySelectorAll<HTMLAnchorElement>('.get-apk').forEach((a) => {
@@ -47,7 +48,10 @@ function start({ token, mode }: Pairing): void {
     $('status').textContent = statusText[s];
     if (!host) $('host').textContent = s === 'online' ? 'Computer' : 'PocketDesk';
     document.body.classList.toggle('offline', s !== 'online');
-    if (s !== 'online') abortTransfers();
+    if (s !== 'online') {
+      abortTransfers();
+      screenOffline();
+    }
     // In the app, a revoked pairing code goes straight back to the scan screen.
     if (s === 'unpaired' && nativeApp) setTimeout(() => nativeApp!.forget(), 2500);
   };
@@ -80,6 +84,7 @@ function start({ token, mode }: Pairing): void {
         emit('hooks');
         emit('ai');
         syncSubs(true);
+        screenHello(m.screen);
         break;
       case 'panel':
         setPanel(m.pages);
@@ -134,7 +139,7 @@ function start({ token, mode }: Pairing): void {
         toast(m.text, 'error');
         break;
       default:
-        handleTransferMsg(m);
+        if (!handleScreenMsg(m)) handleTransferMsg(m);
     }
   };
 
@@ -151,6 +156,7 @@ function start({ token, mode }: Pairing): void {
     $('deck-edit').hidden = t !== 'deck';
     $('panel-edit').hidden = t !== 'panel';
     panelShown(t === 'panel');
+    screenShown(t === 'screen');
     try {
       localStorage.setItem('pocketdesk.tab', t);
     } catch {
@@ -213,6 +219,7 @@ function start({ token, mode }: Pairing): void {
   initPanel(conn);
   initPad(conn);
   initTransfer(conn);
+  initScreenView(conn);
   show(TABS.includes(saved as Tab) ? (saved as Tab) : 'panel');
 
   // Reconnect quickly when the phone wakes up or the network comes back.

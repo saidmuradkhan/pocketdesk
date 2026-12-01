@@ -93,6 +93,16 @@ export function click(button: MouseButton, double = false): void {
   robot.mouseClick(button, double);
 }
 
+/** Put the pointer at an absolute screen position (in robotjs units) and optionally click. */
+export function pointerAt(x: number, y: number, act: 'move' | 'down' | 'up' | 'click' | 'right' | 'double'): void {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  robot.moveMouse(Math.round(x), Math.round(y));
+  if (act === 'down' || act === 'up') robot.mouseToggle(act, 'left');
+  else if (act === 'click') robot.mouseClick('left', false);
+  else if (act === 'double') robot.mouseClick('left', true);
+  else if (act === 'right') robot.mouseClick('right', false);
+}
+
 export function toggleButton(button: MouseButton, down: boolean): void {
   if (!BUTTONS.has(button)) return;
   robot.mouseToggle(down ? 'down' : 'up', button);

@@ -6,6 +6,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  Notification,
   shell,
   systemPreferences,
   Tray,
@@ -26,6 +27,7 @@ import { getAudio, getNowPlaying, setAudio, stopMediaHelper } from './media';
 import { lanAddresses } from './network';
 import { haEntities, sanitizePanel } from './panel';
 import { RemoteLink } from './remote';
+import { ScreenShare } from './screen';
 import { LocalServer, type ApiRequest } from './server';
 import { readStats } from './system';
 
@@ -40,6 +42,7 @@ let remote: RemoteLink;
 let chunks: ChunkTransfers;
 let ai: AiBridge;
 let ha: HomeAssistant;
+let scr: ScreenShare;
 const hooks = new HookStore();
 let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -108,6 +111,7 @@ async function desktopState() {
     receiveDir: receiveDir(),
     received: recentReceived.map((p) => path.basename(p)),
     shared: server.sharedList(),
+    screen: { enabled: cfg.screenShare, viewing: scr.active },
     accessibilityNeeded: process.platform === 'darwin' && !systemPreferences.isTrustedAccessibilityClient(false),
     integrations: {
       claude: { installed: claudeHooksInstalled(), sessions: ai.snapshot().sessions.length },
@@ -127,7 +131,8 @@ async function pushState(): Promise<void> {
 }
 
 // ---------------------------------------------------------------- phone messages
-function handleMessage(msg: ClientMsg, reply: (m: ServerMsg) => void, ws: object): void {
+function handleMessage(msg: ClientMsg, reply: (m: ServerMsg) => void, ws: object, viaRelay: boolean): void {
+  if (scr.handle(msg, reply, ws, { allowed: cfg.screenShare, remote: viaRelay })) return;
   if (chunks.handle(msg, reply, ws)) return;
   try {
     switch (msg.t) {
@@ -387,10 +392,18 @@ function createWindow(): void {
 function updateTray(): void {
   if (!tray) return;
   const n = phoneCount();
-  tray.setToolTip(`PocketDesk — ${n === 0 ? 'no phone connected' : `${n} phone${n > 1 ? 's' : ''} connected`}`);
+  const watching = scr?.active;
+  tray.setToolTip(
+    watching
+      ? 'PocketDesk — a phone is viewing your screen'
+      : `PocketDesk — ${n === 0 ? 'no phone connected' : `${n} phone${n > 1 ? 's' : ''} connected`}`,
+  );
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: n === 0 ? 'No phone connected' : `${n} phone${n > 1 ? 's' : ''} connected`, enabled: false },
+      ...(watching
+        ? [{ label: '🔴 Stop screen viewing', click: () => scr.stop(undefined, 'Stopped on the PC') }]
+        : []),
       { type: 'separator' },
       { label: 'Show pairing QR code', click: () => showWindow() },
       { label: 'Open received files', click: () => void openReceiveDir() },
@@ -515,6 +528,13 @@ function registerIpc(): void {
     await pushState();
     return true;
   });
+  ipcMain.handle('set-screen-share', async (_e, on: unknown) => {
+    cfg.screenShare = !!on;
+    saveConfig(cfg);
+    if (!cfg.screenShare) scr.stop(undefined, 'Screen viewing was turned off on the PC');
+    await pushState();
+  });
+  ipcMain.handle('stop-screen', () => scr.stop(undefined, 'Stopped on the PC'));
   ipcMain.handle('ask-accessibility', () => {
     if (process.platform === 'darwin') systemPreferences.isTrustedAccessibilityClient(true);
   });
@@ -549,6 +569,16 @@ app.whenReady().then(async () => {
     void pushState();
   });
   ha = new HomeAssistant(() => cfg.ha);
+  scr = new ScreenShare(ROOT, path.join(__dirname, '..', 'preload'));
+  let wasViewing = false;
+  scr.on('change', () => {
+    // Make it obvious on the PC whenever someone is watching.
+    if (scr.active && !wasViewing && Notification.isSupported()) {
+      new Notification({ title: 'PocketDesk', body: 'A phone is viewing your screen. Stop it from the tray icon.' }).show();
+    }
+    wasViewing = scr.active;
+    void pushState();
+  });
   chunks = new ChunkTransfers({
     receiveDir,
     getShared: (id) => server.getShared(id),
@@ -568,17 +598,20 @@ app.whenReady().then(async () => {
       hooks: hooks.list(),
       ai: ai.snapshot(),
       ha: ha.configured,
+      screen: cfg.screenShare,
     });
     if (ha.configured && haEntities(cfg.panel).length) void pollHa();
   };
   // Wi-Fi phones and relay phones are handled the same way.
   for (const link of [server, remote]) {
-    link.on('message', handleMessage);
+    const viaRelay = link === remote;
+    link.on('message', (m: ClientMsg, r: (m: ServerMsg) => void, p: object) => handleMessage(m, r, p, viaRelay));
     link.on('connect', sayHello);
     link.on('disconnect', (peer: object) => {
       statsSubscribers.delete(peer);
       liveSubscribers.delete(peer);
       chunks.dropPeer(peer);
+      scr.stop(peer);
     });
     link.on('clients', () => void pushState());
   }

@@ -1,7 +1,7 @@
 {
   "name": "pocketdesk",
   "productName": "PocketDesk",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Turn your spare phone into a control deck for your computer: shortcut buttons, touchpad, live stats, clipboard and file transfer.",
   "license": "MIT",
   "author": "saidmuradkhan",
@@ -17,7 +17,7 @@
     "build": "npm run build:web && npm run build:main",
     "start": "npm run build && electron .",
     "dev:web": "vite",
-    "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p web/tsconfig.json --noEmit && tsc -p relay/tsconfig.json --noEmit && node --check static/desktop/app.js",
+    "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p web/tsconfig.json --noEmit && tsc -p relay/tsconfig.json --noEmit && node --check static/desktop/app.js && node --check static/capture/capture.js",
     "icons": "node scripts/make-icons.mjs",
     "dist": "npm run build && electron-builder",
     "dist:win": "npm run build && electron-builder --win",

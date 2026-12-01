@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('pocketdesk', {
   pushRegen: () => ipcRenderer.invoke('push-regen'),
   copyText: (text: string) => ipcRenderer.invoke('copy-text', text),
   setHa: (url: string, token: string) => ipcRenderer.invoke('set-ha', url, token),
+  setScreenShare: (on: boolean) => ipcRenderer.invoke('set-screen-share', on),
+  stopScreen: () => ipcRenderer.invoke('stop-screen'),
   askAccessibility: () => ipcRenderer.invoke('ask-accessibility'),
   openExternal: (url: string) => ipcRenderer.invoke('open-external', url),
 });
