@@ -8,7 +8,19 @@
   --accent2: #3b82f6;
   --ok: #22c55e;
   --warn: #f59e0b;
+  --btn: var(--accent);
   color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f3f4f8;
+    --card: #ffffff;
+    --line: #d9dde7;
+    --text: #151922;
+    --muted: #5d6677;
+    --btn: #e3dfff;
+    color-scheme: light;
+  }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -45,11 +57,11 @@ p { margin: 0; }
 .pair { align-items: center; text-align: center; }
 .step { font-weight: 600; }
 .qr-wrap { background: #fff; padding: 10px; border-radius: 12px; }
-#qr { display: block; width: 220px; height: 220px; image-rendering: pixelated; }
+.qr-wrap img { display: block; width: 220px; height: 220px; image-rendering: pixelated; }
 code { font-size: 12px; color: var(--muted); user-select: all; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 button, select {
-  font: inherit; color: var(--text); background: var(--accent); border: 0;
+  font: inherit; color: var(--text); background: var(--btn); border: 0;
   border-radius: 8px; padding: 6px 12px; cursor: pointer;
 }
 button.ghost, select { background: transparent; border: 1px solid var(--line); }
@@ -95,3 +107,9 @@ input[type=url] {
 }
 
 .card.live { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-color: #ef4444; background: color-mix(in srgb, #ef4444 14%, transparent); }
+
+.agent { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.agent > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.agent button { flex: none; }
+
+.card.upd { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }

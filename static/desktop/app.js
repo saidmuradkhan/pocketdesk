@@ -54,6 +54,7 @@ function render(s) {
 
   $('scr-allow').checked = s.screen.enabled;
   $('scr-live').hidden = !s.screen.viewing;
+  renderUpdate(s);
   renderRemote(s.remote);
   renderIntegrations(s.integrations);
 
@@ -113,14 +114,47 @@ $('relay-save').onclick = async () => {
   relayEdited = false;
 };
 
+// ---- updates
+function renderUpdate(s) {
+  const u = s.update;
+  $('ver').textContent = `Version ${s.version}`;
+  $('upd').hidden = u.status !== 'ready' && u.status !== 'available';
+  $('upd-text').textContent =
+    u.status === 'ready' ? `PocketDesk ${u.version} is ready to install` : `PocketDesk ${u.version} is available`;
+  $('upd-btn').textContent = u.status === 'ready' ? 'Restart now' : 'Download';
+  $('upd-check').hidden = u.status === 'off';
+  $('upd-status').textContent =
+    {
+      checking: '· checking…',
+      latest: '· up to date',
+      downloading: `· downloading ${u.version} (${u.percent}%)`,
+      error: '· could not check',
+    }[u.status] ?? '';
+}
+$('upd-btn').onclick = () => api.installUpdate();
+$('upd-check').onclick = (e) => {
+  e.preventDefault();
+  api.checkUpdate();
+};
+
 // ---- integrations
 let lastPushUrl = '';
+let aiExample = '';
 function renderIntegrations(i) {
-  const c = i.claude;
-  $('claude-state').textContent = c.installed ? (c.sessions ? `${c.sessions} session${c.sessions > 1 ? 's' : ''}` : 'Connected') : 'Off';
-  $('claude-state').classList.toggle('on', c.installed);
-  $('claude-toggle').textContent = c.installed ? 'Disconnect Claude Code' : 'Connect Claude Code';
-  $('claude-toggle').className = c.installed ? 'ghost' : '';
+  const a = i.ai;
+  const any = a.claude || a.codex || a.gemini;
+  $('ai-state').textContent = any ? (a.sessions ? `${a.sessions} session${a.sessions > 1 ? 's' : ''}` : 'Connected') : 'Off';
+  $('ai-state').classList.toggle('on', any);
+  document.querySelectorAll('[data-agent]').forEach((b) => {
+    const on = !!a[b.dataset.agent];
+    b.textContent = on ? 'Disconnect' : 'Connect';
+    b.className = on ? 'ghost' : '';
+  });
+  aiExample =
+    `curl -s -X POST "${a.apiUrl}" -H "X-PocketDesk-Key: ${a.apiKey}" -H "Content-Type: application/json" ` +
+    `-d '{"agent":"my-script","title":"Deploy to production?","options":["Deploy","Cancel"]}'\n` +
+    `→ {"answer":"Deploy"}  (null if nobody answered)`;
+  $('ai-example').textContent = aiExample.replace(a.apiKey, '•••••••• (Copy example includes the key)');
 
   const url = i.push.fromLan ? i.push.lanUrl : i.push.url;
   lastPushUrl = url;
@@ -135,7 +169,14 @@ function renderIntegrations(i) {
   if (document.activeElement !== $('ha-url')) $('ha-url').value = i.ha.url;
   $('ha-token').placeholder = i.ha.hasToken ? 'Token saved (leave empty to keep it)' : 'Long-lived access token';
 }
-$('claude-toggle').onclick = () => api.claudeHooks($('claude-toggle').textContent.startsWith('Connect'));
+document.querySelectorAll('[data-agent]').forEach((b) => {
+  b.onclick = () => api.aiAgent(b.dataset.agent, b.textContent === 'Connect');
+});
+$('ai-copy').onclick = () => {
+  api.copyText(aiExample.split('\n')[0]);
+  $('ai-copy').textContent = 'Copied';
+  setTimeout(() => ($('ai-copy').textContent = 'Copy example'), 1200);
+};
 $('push-copy').onclick = () => {
   api.copyText(lastPushUrl);
   $('push-copy').textContent = 'Copied';

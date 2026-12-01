@@ -12,7 +12,31 @@
   --err: #ef4444;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
+  --btn: var(--accent);
   color-scheme: dark;
+}
+/* Light theme: follows the phone unless chosen in Settings (html[data-theme]). */
+:root[data-theme='light'] {
+  --bg: #f3f4f8;
+  --card: #ffffff;
+  --card2: #eceef5;
+  --line: #d9dde7;
+  --text: #151922;
+  --muted: #5d6677;
+  --btn: #e3dfff;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) {
+    --bg: #f3f4f8;
+  --card: #ffffff;
+  --card2: #eceef5;
+  --line: #d9dde7;
+  --text: #151922;
+  --muted: #5d6677;
+  --btn: #e3dfff;
+  color-scheme: light;
+  }
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; }
@@ -34,13 +58,13 @@ h2 { font-size: 15px; }
 
 button, .btn, select, input, textarea { font: inherit; color: inherit; }
 button, .btn {
-  background: var(--accent); border: 0; border-radius: 10px; padding: 9px 14px; cursor: pointer;
+  background: var(--btn); border: 0; border-radius: 10px; padding: 9px 14px; cursor: pointer;
   user-select: none; -webkit-user-select: none; touch-action: manipulation;
 }
 button:active, .btn:active { filter: brightness(1.25); transform: scale(0.97); }
 button.ghost { background: transparent; border: 1px solid var(--line); }
 button.danger { color: var(--err); }
-input:not([type=checkbox]):not([type=range]):not([type=color]), textarea, select {
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), textarea, select {
   width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px;
   font-size: 16px; /* prevents iOS zoom on focus */
 }
@@ -331,8 +355,18 @@ dialog input[type=range] { width: 100%; accent-color: var(--accent); }
 /* Claude Code prompt */
 .ai-sheet h2 { margin: 2px 0 8px; }
 .ai-sheet pre { max-height: 30vh; overflow: auto; white-space: pre-wrap; word-break: break-word; }
-.ai-sheet button[value=allow] { background: var(--ok); color: #04130a; font-weight: 700; padding: 10px 22px; }
-.ai-sheet button[value=deny] { padding: 10px 18px; }
+.ai-sheet button.allow { background: var(--ok); color: #04130a; font-weight: 700; padding: 10px 22px; }
+.ai-actions { flex-wrap: wrap; justify-content: flex-end; }
+.ai-actions button { padding: 10px 16px; }
+.ai-questions { display: flex; flex-direction: column; gap: 12px; max-height: 52vh; overflow: auto; }
+.ai-questions:empty { display: none; }
+.ai-q { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px 10px; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.ai-q legend { padding: 0 4px; font-weight: 600; color: var(--text); }
+dialog label.ai-opt { flex-direction: row; align-items: flex-start; gap: 10px; color: var(--text); font-size: 14px; padding: 6px 4px; border-radius: 8px; }
+.ai-opt input { margin-top: 3px; flex: none; width: auto; }
+.ai-opt span { display: flex; flex-direction: column; gap: 2px; }
+.ai-opt small { color: var(--muted); }
+.ai-opt:has(input:checked) { background: var(--card2); }
 
 /* links widget */
 .w-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; align-content: center; }
@@ -351,7 +385,7 @@ dialog textarea { font-family: ui-monospace, Consolas, monospace; font-size: 13p
 .w-body > .w-list { flex-shrink: 1; min-height: 0; overflow: hidden; }
 
 /* Android app promo */
-a.get-apk { color: #93c5fd; font-size: 14px; text-decoration: none; }
+a.get-apk { color: var(--accent2); font-size: 14px; text-decoration: none; }
 a.get-apk.btn { margin-top: 8px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 12px; display: inline-block; }
 
 /* ---------- screen view ---------- */
@@ -370,3 +404,28 @@ a.get-apk.btn { margin-top: 8px; padding: 10px 16px; border: 1px solid var(--lin
 .scr-bar button { padding: 6px 10px; font-size: 14px; flex: none; }
 .scr-bar select { max-width: 45%; padding: 6px; }
 .scr-bar #scr-info { white-space: nowrap; }
+
+/* Screen view: picture on top, touchpad strip below (beside it on landscape phones). */
+.scr-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.scr-pad { flex: 0 0 32%; min-height: 110px; margin: 6px 8px 0; border-radius: 14px; }
+@media (orientation: landscape) {
+  .scr-main { flex-direction: row; }
+  .scr-pad { flex: 0 0 30%; min-height: 0; margin: 6px 6px 6px 0; }
+}
+.scr-bar button.pressed { background: var(--accent); }
+
+/* ---------- deck: reorder by long-press, layout options, buttons-only mode ---------- */
+.deck-btn { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.deck-btn.dragging { position: relative; z-index: 5; transition: none; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45); opacity: 0.95; }
+.deck.reordering .deck-btn:not(.dragging) { transition: transform 0.15s; }
+.no-deck-media .media-bar, .no-deck-vol #vol-row { display: none !important; }
+.deck-exit { display: none; }
+body.deck-only .top, body.deck-only .tabs, body.deck-only .media-bar, body.deck-only #vol-row { display: none !important; }
+body.deck-only #app { grid-template-columns: 1fr !important; grid-template-rows: 1fr !important; grid-template-areas: 'main' !important; }
+body.deck-only main { grid-area: main; }
+body.deck-only #view-deck { padding: calc(10px + var(--safe-t)) 10px calc(10px + var(--safe-b)); position: relative; }
+body.deck-only .deck-exit {
+  display: grid; place-items: center; position: fixed; top: calc(6px + var(--safe-t)); right: 6px; z-index: 10;
+  width: 30px; height: 30px; padding: 0; border-radius: 50%; font-size: 14px;
+  background: var(--card); border: 1px solid var(--line); color: var(--muted); opacity: 0.55;
+}

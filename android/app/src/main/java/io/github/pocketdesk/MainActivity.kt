@@ -2,10 +2,13 @@ package io.github.pocketdesk
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.DownloadManager
+import android.content.BroadcastReceiver
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Build
@@ -31,6 +34,9 @@ import android.widget.Toast
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONObject
 
 /**
  * PocketDesk for Android: a full-screen shell around the phone page that the desktop app serves.
@@ -72,6 +78,88 @@ class MainActivity : Activity() {
 
         val url = savedUrl
         if (url != null) web.loadUrl(url) else showStart()
+        checkForUpdate()
+    }
+
+    // ------------------------------------------------------------------ app updates
+    // The phone page itself comes from the PC, so it updates with the desktop app. This only
+    // updates the app shell: look at the latest GitHub release a few times a day and offer it.
+    private fun checkForUpdate() {
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong("updChecked", 0) < 6 * 3600_000L) return
+        prefs.edit().putLong("updChecked", now).apply()
+        Thread {
+            try {
+                val conn = URL(RELEASES_API).openConnection() as HttpURLConnection
+                conn.connectTimeout = 8000
+                conn.readTimeout = 8000
+                conn.setRequestProperty("Accept", "application/vnd.github+json")
+                val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                val version = json.getString("tag_name").removePrefix("v")
+                if (!isNewer(version, appVersion()) || prefs.getString("updSkip", "") == version) return@Thread
+                val assets = json.getJSONArray("assets")
+                var apk: String? = null
+                for (i in 0 until assets.length()) {
+                    val a = assets.getJSONObject(i)
+                    if (a.getString("name").endsWith(".apk")) apk = a.getString("browser_download_url")
+                }
+                val link = apk ?: return@Thread
+                runOnUiThread { if (!isFinishing) askToUpdate(version, link) }
+            } catch (_: Exception) {
+                // Offline or GitHub unreachable: try again later.
+            }
+        }.start()
+    }
+
+    private fun isNewer(a: String, b: String): Boolean {
+        val x = a.split('.').map { it.toIntOrNull() ?: 0 }
+        val y = b.split('.').map { it.toIntOrNull() ?: 0 }
+        for (i in 0 until maxOf(x.size, y.size)) {
+            val d = x.getOrElse(i) { 0 } - y.getOrElse(i) { 0 }
+            if (d != 0) return d > 0
+        }
+        return false
+    }
+
+    private fun askToUpdate(version: String, url: String) {
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Update available")
+            .setMessage("PocketDesk $version is available. It downloads in the background, then Android asks you to install it.")
+            .setPositiveButton("Update") { _, _ -> downloadUpdate(version, url) }
+            .setNegativeButton("Later", null)
+            .setNeutralButton("Skip this version") { _, _ -> prefs.edit().putString("updSkip", version).apply() }
+            .show()
+    }
+
+    private fun downloadUpdate(version: String, url: String) {
+        val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val req = DownloadManager.Request(Uri.parse(url))
+            .setTitle("PocketDesk $version")
+            .setMimeType(APK_TYPE)
+            .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "PocketDesk-$version.apk")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+        val id = dm.enqueue(req)
+        Toast.makeText(this, "Downloading the update…", Toast.LENGTH_SHORT).show()
+        val done = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) {
+                if (intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1) != id) return
+                unregisterReceiver(this)
+                val uri = dm.getUriForDownloadedFile(id)
+                if (uri == null) {
+                    Toast.makeText(c, "The update couldn't be downloaded", Toast.LENGTH_LONG).show()
+                    return
+                }
+                // Android asks the user to allow installs from PocketDesk the first time.
+                startActivity(
+                    Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(uri, APK_TYPE)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        }
+        val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(done, filter, Context.RECEIVER_EXPORTED)
+        else @Suppress("UnspecifiedRegisterReceiverFlag") registerReceiver(done, filter)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -288,3 +376,6 @@ class MainActivity : Activity() {
         private const val PICK_FILES = 41
     }
 }
+
+private const val RELEASES_API = "https://api.github.com/repos/saidmuradkhan/pocketdesk/releases/latest"
+private const val APK_TYPE = "application/vnd.android.package-archive"

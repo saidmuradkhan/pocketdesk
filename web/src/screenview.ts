@@ -6,7 +6,7 @@
 // one-finger drag = drag with the left button · pinch = zoom · two fingers = scroll (pan when zoomed)
 import { ICE_SERVERS, type PtrAction, type ScreenInfo, type ServerMsg } from '../../src/shared/protocol';
 import type { Conn } from './conn';
-import { attachKeyboard } from './pad';
+import { attachKeyboard, attachPad } from './pad';
 import { $, buzz, settings } from './ui';
 
 type Mode = 'rtc' | 'jpeg';
@@ -410,4 +410,24 @@ export function initScreenView(c: Conn): void {
   };
   $('scr-retry').onclick = () => begin('rtc');
   attachKeyboard($<HTMLTextAreaElement>('scr-kbd-input'), $('scr-kbd'));
+
+  // Touchpad strip under the picture (remembered on this phone).
+  attachPad($('scr-pad'));
+  const showPad = (on: boolean) => {
+    $('scr-pad').hidden = !on;
+    $('scr-pad-btn').classList.toggle('pressed', on);
+    try {
+      localStorage.setItem('pocketdesk.scrPad', on ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+  };
+  let padOn = true;
+  try {
+    padOn = localStorage.getItem('pocketdesk.scrPad') !== '0';
+  } catch {
+    /* ignore */
+  }
+  showPad(padOn);
+  $('scr-pad-btn').onclick = () => showPad($('scr-pad').hidden === true);
 }

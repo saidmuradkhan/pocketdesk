@@ -6,6 +6,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  nativeTheme,
   Notification,
   shell,
   systemPreferences,
@@ -17,7 +18,21 @@ import QRCode from 'qrcode';
 import crypto from 'node:crypto';
 import type { Audio, ClientMsg, NowPlaying, ServerMsg } from '../shared/protocol';
 import { openUrl, runAction } from './actions';
-import { AiBridge, claudeHookPort, claudeHooksInstalled, installClaudeHooks, uninstallClaudeHooks } from './ai';
+import {
+  AiBridge,
+  claudeHasQuestionHook,
+  claudeHookPort,
+  claudeHooksInstalled,
+  codexHooksInstalled,
+  geminiHooksInstalled,
+  installClaudeHooks,
+  installCodexHooks,
+  installGeminiHooks,
+  uninstallClaudeHooks,
+  uninstallCodexHooks,
+  uninstallGeminiHooks,
+  writeHookScript,
+} from './ai';
 import { ChunkTransfers } from './chunks';
 import { loadConfig, newToken, saveConfig, type Config } from './config';
 import { defaultDeck, sanitizeDeck } from './deck';
@@ -28,6 +43,7 @@ import { lanAddresses } from './network';
 import { haEntities, sanitizePanel } from './panel';
 import { RemoteLink } from './remote';
 import { ScreenShare } from './screen';
+import { Updater } from './updater';
 import { LocalServer, type ApiRequest } from './server';
 import { readStats } from './system';
 
@@ -43,6 +59,7 @@ let chunks: ChunkTransfers;
 let ai: AiBridge;
 let ha: HomeAssistant;
 let scr: ScreenShare;
+let updater: Updater;
 const hooks = new HookStore();
 let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -112,9 +129,18 @@ async function desktopState() {
     received: recentReceived.map((p) => path.basename(p)),
     shared: server.sharedList(),
     screen: { enabled: cfg.screenShare, viewing: scr.active },
+    version: app.getVersion(),
+    update: updater.state,
     accessibilityNeeded: process.platform === 'darwin' && !systemPreferences.isTrustedAccessibilityClient(false),
     integrations: {
-      claude: { installed: claudeHooksInstalled(), sessions: ai.snapshot().sessions.length },
+      ai: {
+        claude: claudeHooksInstalled(),
+        codex: codexHooksInstalled(),
+        gemini: geminiHooksInstalled(),
+        sessions: ai.snapshot().sessions.length,
+        apiUrl: `http://127.0.0.1:${server.port}/api/ai/ask`,
+        apiKey: cfg.aiKey,
+      },
       push: {
         url: `http://127.0.0.1:${server.port}/api/push?key=${cfg.pushKey}`,
         lanUrl: `http://${address}:${server.port}/api/push?key=${cfg.pushKey}`,
@@ -222,7 +248,9 @@ function handleMessage(msg: ClientMsg, reply: (m: ServerMsg) => void, ws: object
         );
         break;
       case 'ai.answer':
-        if (!ai.answer(String(msg.id), !!msg.allow)) reply({ t: 'toast', text: 'That request was already answered' });
+        if (!ai.answer(String(msg.id), typeof msg.choice === 'string' ? msg.choice : msg.allow ? 'allow' : 'deny', msg.answers)) {
+          reply({ t: 'toast', text: 'That request was already answered' });
+        }
         break;
       case 'deck.save': {
         const deck = sanitizeDeck(msg.buttons);
@@ -312,13 +340,30 @@ function sameSecret(given: unknown, expected: string): boolean {
 }
 
 async function handleApi(req: ApiRequest): Promise<{ status: number; body?: unknown }> {
-  if (req.path === '/api/ai/claude') {
-    // Only Claude Code on this computer, with the secret PocketDesk wrote into its settings.
+  if (req.path.startsWith('/api/ai/')) {
+    // Only programs on this computer, with the secret PocketDesk wrote into their settings.
     if (!req.local || !sameSecret(req.headers['x-pocketdesk-key'], cfg.aiKey)) {
       return { status: 403, body: { error: 'Forbidden' } };
     }
-    const out = await ai.handle(req.body as Parameters<AiBridge['handle']>[0]);
-    return { status: 200, body: out ?? undefined };
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    try {
+      switch (req.path) {
+        case '/api/ai/claude':
+          return { status: 200, body: (await ai.handle(body, 'claude', req.query.get('ask') === '1')) ?? undefined };
+        case '/api/ai/hook': {
+          const agent = (req.query.get('agent') ?? 'other').replace(/[^a-z0-9_-]/gi, '').slice(0, 30) || 'other';
+          return { status: 200, body: (await ai.handle(body, agent)) ?? undefined };
+        }
+        case '/api/ai/ask':
+          return { status: 200, body: { answer: await ai.askApi(body) } };
+        case '/api/ai/status':
+          ai.statusApi(body);
+          return { status: 200, body: { ok: true } };
+      }
+    } catch (e) {
+      return { status: 400, body: { error: e instanceof Error ? e.message : String(e) } };
+    }
+    return { status: 404, body: { error: 'Not found' } };
   }
   if (req.path === '/api/push') {
     if (!req.local && !cfg.pushFromLan) return { status: 403, body: { error: 'Webhooks from the network are turned off' } };
@@ -361,7 +406,7 @@ function createWindow(): void {
     minWidth: 380,
     minHeight: 560,
     title: 'PocketDesk',
-    backgroundColor: '#0b0d12',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0b0d12' : '#f3f4f8',
     icon: asset('icon.png'),
     autoHideMenuBar: true,
     show: false,
@@ -403,6 +448,9 @@ function updateTray(): void {
       { label: n === 0 ? 'No phone connected' : `${n} phone${n > 1 ? 's' : ''} connected`, enabled: false },
       ...(watching
         ? [{ label: '🔴 Stop screen viewing', click: () => scr.stop(undefined, 'Stopped on the PC') }]
+        : []),
+      ...(updater?.state.status === 'ready'
+        ? [{ label: `⬆️ Restart to update to ${updater.state.version}`, click: () => updater.install() }]
         : []),
       { type: 'separator' },
       { label: 'Show pairing QR code', click: () => showWindow() },
@@ -476,10 +524,16 @@ function registerIpc(): void {
     startRemote(); // new token → new room
     await pushState();
   });
-  ipcMain.handle('claude-hooks', async (_e, on: unknown) => {
+  ipcMain.handle('ai-agent', async (_e, agent: unknown, on: unknown) => {
     try {
-      if (on) installClaudeHooks(server.port, cfg.aiKey);
-      else uninstallClaudeHooks();
+      if (agent === 'claude') {
+        if (on) installClaudeHooks(server.port, cfg.aiKey);
+        else uninstallClaudeHooks();
+      } else if (agent === 'codex' || agent === 'gemini') {
+        if (on) writeHookScript(server.port, cfg.aiKey);
+        if (agent === 'codex') (on ? installCodexHooks : uninstallCodexHooks)();
+        else (on ? installGeminiHooks : uninstallGeminiHooks)();
+      }
     } catch (e) {
       dialog.showErrorBox('PocketDesk', e instanceof Error ? e.message : String(e));
     }
@@ -534,6 +588,8 @@ function registerIpc(): void {
     if (!cfg.screenShare) scr.stop(undefined, 'Screen viewing was turned off on the PC');
     await pushState();
   });
+  ipcMain.handle('update-check', () => updater.check());
+  ipcMain.handle('update-install', () => updater.install());
   ipcMain.handle('stop-screen', () => scr.stop(undefined, 'Stopped on the PC'));
   ipcMain.handle('ask-accessibility', () => {
     if (process.platform === 'darwin') systemPreferences.isTrustedAccessibilityClient(true);
@@ -564,12 +620,15 @@ app.whenReady().then(async () => {
   });
   remote = new RemoteLink();
   ai = new AiBridge(() => phoneCount() > 0);
+  ai.on('notify', (title: string, text: string) => broadcast({ t: 'notify', title, text }));
   ai.on('change', () => {
     broadcast({ t: 'ai', ...ai.snapshot() });
     void pushState();
   });
   ha = new HomeAssistant(() => cfg.ha);
   scr = new ScreenShare(ROOT, path.join(__dirname, '..', 'preload'));
+  updater = new Updater();
+  updater.on('change', () => void pushState());
   let wasViewing = false;
   scr.on('change', () => {
     // Make it obvious on the PC whenever someone is watching.
@@ -634,14 +693,13 @@ app.whenReady().then(async () => {
   registerIpc();
   createTray();
   startRemote();
-  // If the server had to take another port, point Claude Code's hooks at the new one.
-  const hookPort = claudeHookPort();
-  if (hookPort && hookPort !== server.port) {
-    try {
-      installClaudeHooks(server.port, cfg.aiKey);
-    } catch (e) {
-      console.error('[ai] could not update hooks', e);
-    }
+  // Keep the agents' hooks pointing at this port (it changes if 7420 is taken) and up to date.
+  try {
+    const hookPort = claudeHookPort();
+    if (hookPort && (hookPort !== server.port || !claudeHasQuestionHook())) installClaudeHooks(server.port, cfg.aiKey);
+    if (codexHooksInstalled() || geminiHooksInstalled()) writeHookScript(server.port, cfg.aiKey);
+  } catch (e) {
+    console.error('[ai] could not update hooks', e);
   }
   const hidden = process.argv.includes('--hidden') || app.getLoginItemSettings().wasOpenedAtLogin;
   if (!hidden) createWindow();

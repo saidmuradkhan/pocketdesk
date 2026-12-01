@@ -16,6 +16,11 @@
       <span id="status" class="pill">Waiting for phone</span>
     </header>
 
+    <section id="upd" class="card live upd" hidden>
+      <span id="upd-text"></span>
+      <button id="upd-btn"></button>
+    </section>
+
     <section id="mac-perm" class="card warn" hidden>
       <strong>Allow Accessibility access</strong>
       <p>macOS needs this so PocketDesk can move the mouse and press keys.</p>
@@ -82,12 +87,25 @@
     <section class="card integrations">
       <h2>Integrations</h2>
 
-      <details id="int-claude">
-        <summary><span>🤖 Claude Code</span><span id="claude-state" class="pill">Off</span></summary>
-        <p class="muted small">See your Claude Code sessions on the phone and answer its permission prompts (Allow / Deny)
-          from there. PocketDesk adds hooks to <code>~/.claude/settings.json</code> (a backup is kept) and removes them when you turn it off.
-          Restart running Claude Code sessions afterwards.</p>
-        <button id="claude-toggle">Connect Claude Code</button>
+      <details id="int-ai">
+        <summary><span>🤖 AI coding agents</span><span id="ai-state" class="pill">Off</span></summary>
+        <p class="muted small">See agent sessions on the phone and answer their prompts there. PocketDesk adds hooks to the
+          agent's settings (a backup is kept) and removes them when you disconnect. Restart running sessions afterwards.</p>
+        <div class="agent">
+          <div><b>Claude Code</b><span class="muted small">Allow / Always allow / Deny, multiple-choice questions</span></div>
+          <button data-agent="claude">Connect</button>
+        </div>
+        <div class="agent">
+          <div><b>Codex CLI</b><span class="muted small">Allow / Deny. Run <code>/hooks</code> in Codex once to trust them. Needs Node.js.</span></div>
+          <button data-agent="codex">Connect</button>
+        </div>
+        <div class="agent">
+          <div><b>Gemini CLI</b><span class="muted small">Sessions and "needs you" alerts (Gemini can't be answered from outside). Needs Node.js.</span></div>
+          <button data-agent="gemini">Connect</button>
+        </div>
+        <p class="muted small">Any other tool or script can ask the phone a question and wait for the answer:</p>
+        <pre class="example" id="ai-example"></pre>
+        <button id="ai-copy" class="ghost">Copy example</button>
       </details>
 
       <details id="int-push">
@@ -123,6 +141,7 @@
 
     <footer class="muted small">
       Closing this window keeps PocketDesk running in the tray.
+      <span id="ver"></span> · <a href="#" id="upd-check">Check for updates</a> <span id="upd-status"></span><br />
       <a href="https://github.com/saidmuradkhan/pocketdesk" id="gh">Source on GitHub</a> ·
       <a href="https://github.com/saidmuradkhan/pocketdesk/releases/latest" id="apk">Android app</a>
     </footer>

@@ -45,7 +45,10 @@ function render(): void {
       label.className = 'deck-label';
       label.textContent = b.label;
       el.append(icon, label);
+      el.dataset.i = String(i);
+      el.addEventListener('pointerdown', (e) => pressStart(e, el));
       el.onclick = () => {
+        if (justDragged) return;
         if (editing) return openEditor(i);
         buzz(12);
         el.classList.remove('flash');
@@ -65,6 +68,84 @@ function render(): void {
   $('deck-edit').classList.toggle('on', editing);
   $('deck-tools').hidden = !editing;
   fit();
+}
+
+// ------------------------------------------------------------------ drag to reorder
+// Long-press a button, then slide it to a new spot. Works in and out of edit mode.
+const HOLD_MS = 450;
+let justDragged = false;
+let drag: {
+  el: HTMLElement;
+  id: number;
+  sx: number;
+  sy: number;
+  timer: number;
+  active: boolean;
+} | null = null;
+
+function pressStart(e: PointerEvent, el: HTMLElement): void {
+  if (drag || !e.isPrimary) return;
+  const d = { el, id: e.pointerId, sx: e.clientX, sy: e.clientY, timer: 0, active: false };
+  d.timer = window.setTimeout(() => {
+    if (drag !== d) return;
+    d.active = true;
+    buzz(25);
+    el.setPointerCapture(d.id);
+    el.classList.add('dragging');
+    $('deck').classList.add('reordering');
+  }, HOLD_MS);
+  drag = d;
+}
+
+function pressMove(e: PointerEvent): void {
+  const d = drag;
+  if (!d || e.pointerId !== d.id) return;
+  const dx = e.clientX - d.sx;
+  const dy = e.clientY - d.sy;
+  if (!d.active) {
+    if (Math.hypot(dx, dy) > 10) cancelPress(); // a scroll, not a long-press
+    return;
+  }
+  d.el.style.transform = `translate(${dx}px, ${dy}px) scale(1.08)`;
+  // Find the button under the finger and move the dragged one to its place.
+  d.el.style.pointerEvents = 'none';
+  const over = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('.deck-btn');
+  d.el.style.pointerEvents = '';
+  if (!over || over === d.el) return;
+  const grid = $('deck');
+  const kids = [...grid.children];
+  const from = kids.indexOf(d.el);
+  const to = kids.indexOf(over);
+  // Keep the finger offset right after the DOM move.
+  const before = d.el.getBoundingClientRect();
+  grid.insertBefore(d.el, from < to ? over.nextSibling : over);
+  const after = d.el.getBoundingClientRect();
+  d.sx += after.left - before.left;
+  d.sy += after.top - before.top;
+  d.el.style.transform = `translate(${e.clientX - d.sx}px, ${e.clientY - d.sy}px) scale(1.08)`;
+}
+
+function pressEnd(e: PointerEvent): void {
+  const d = drag;
+  if (!d || e.pointerId !== d.id) return;
+  if (!d.active) return cancelPress();
+  drag = null;
+  d.el.classList.remove('dragging');
+  d.el.style.transform = '';
+  $('deck').classList.remove('reordering');
+  const order = [...$('deck').querySelectorAll<HTMLElement>('.deck-btn')].map((x) => Number(x.dataset.i));
+  // Swallow the click that follows the release.
+  justDragged = true;
+  setTimeout(() => (justDragged = false), 50);
+  if (order.some((v, i) => v !== i)) {
+    buttons = order.map((i) => buttons[i]);
+    save();
+  }
+}
+
+function cancelPress(): void {
+  if (drag) clearTimeout(drag.timer);
+  drag = null;
 }
 
 // ------------------------------------------------------------------ fit to screen
@@ -223,6 +304,13 @@ export function initDeck(c: Conn): void {
     render();
   };
   new ResizeObserver(() => fit()).observe($('deck'));
+  const grid = $('deck');
+  grid.addEventListener('pointermove', pressMove);
+  grid.addEventListener('pointerup', pressEnd);
+  grid.addEventListener('pointercancel', (e) => (drag?.active ? pressEnd(e) : cancelPress()));
+  grid.addEventListener('contextmenu', (e) => e.preventDefault());
+  // While dragging, the page must not scroll under the finger.
+  grid.addEventListener('touchmove', (e) => drag?.active && e.preventDefault(), { passive: false });
   $('deck-add').onclick = () => openEditor(-1);
   $('deck-reset').onclick = () => {
     if (confirm('Replace all buttons with the default set?')) conn.send({ t: 'deck.reset' });

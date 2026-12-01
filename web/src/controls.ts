@@ -1,5 +1,6 @@
-// Volume / mic controls, the process list, Claude Code permission prompts and notifications.
+// Volume / mic controls, the process list, AI agent prompts and notifications.
 import type { AiPrompt } from '../../src/shared/protocol';
+import { fillPrompt, readAnswers } from './aiprompt';
 import type { Conn } from './conn';
 import { esc, on, store } from './store';
 import { $, buzz, fmtBytes, toast } from './ui';
@@ -105,9 +106,7 @@ function onAi(): void {
 
 function openPrompt(p: AiPrompt): void {
   shown = p;
-  $('ai-where').textContent = `${p.agent === 'claude' ? 'Claude Code' : 'Codex'} · ${p.project}`;
-  $('ai-title').textContent = `Allow ${p.tool}?`;
-  $('ai-detail').textContent = p.detail;
+  fillPrompt(p);
   const left = () => {
     const s = Math.max(0, Math.round((p.expires - Date.now()) / 1000));
     $('ai-left').textContent = s ? `If you don't answer in ${s}s, the PC asks in the terminal instead.` : 'Asking in the terminal now.';
@@ -128,10 +127,11 @@ function closePrompt(): void {
   if (dlg.open) dlg.close('gone');
 }
 
-export function answerPrompt(id: string, allow: boolean): void {
+export function answerPrompt(id: string, choice: string, answers?: Record<string, string>): void {
   buzz(15);
   dismissed.add(id);
-  if (!conn.send({ t: 'ai.answer', id, allow })) toast('Not connected', 'error');
+  const allow = choice === 'allow' || choice === 'always';
+  if (!conn.send({ t: 'ai.answer', id, allow, choice, answers })) toast('Not connected', 'error');
 }
 
 export function reopenPrompts(): void {
@@ -165,13 +165,19 @@ export function initControls(c: Conn): void {
 
   on('ai', onAi);
   const dlg = $<HTMLDialogElement>('ai-dlg');
+  // Questions need an answer before "Send answer" closes the sheet.
+  dlg.querySelector('form')!.addEventListener('submit', (e) => {
+    const btn = (e as SubmitEvent).submitter as HTMLButtonElement | null;
+    if (btn?.value === 'answer' && shown && !readAnswers(shown)) e.preventDefault();
+  });
   dlg.addEventListener('close', () => {
     const p = shown;
     shown = null;
     clearInterval(countdown);
     if (!p) return;
-    if (dlg.returnValue === 'allow') answerPrompt(p.id, true);
-    else if (dlg.returnValue === 'deny') answerPrompt(p.id, false);
+    const v = dlg.returnValue;
+    if (v === 'answer') answerPrompt(p.id, 'answer', readAnswers(p) ?? undefined);
+    else if (v && v !== 'later' && v !== 'gone') answerPrompt(p.id, v);
     else dismissed.add(p.id); // "Later" or back gesture: it stays in the AI widget
     setTimeout(onAi, 50); // show the next one, if any
   });

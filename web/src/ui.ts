@@ -42,6 +42,28 @@ function num(key: string, def: number): number {
   return Number.isFinite(v) ? v : def;
 }
 
+/** Light / dark / '' (follow the phone). Applied before the first paint by main.ts. */
+export function applyTheme(t?: string): void {
+  let theme = t;
+  if (theme === undefined) {
+    try {
+      theme = localStorage.getItem('pocketdesk.theme') ?? '';
+    } catch {
+      theme = '';
+    }
+  } else {
+    try {
+      localStorage.setItem('pocketdesk.theme', theme);
+    } catch {
+      /* ignore */
+    }
+  }
+  if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+  else delete document.documentElement.dataset.theme;
+  const light = theme === 'light' || (!theme && matchMedia('(prefers-color-scheme: light)').matches);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#f3f4f8' : '#0b0d12');
+}
+
 export function buzz(ms = 8): void {
   if (!settings.haptics) return;
   // The Android app vibrates natively (WebView has no navigator.vibrate).

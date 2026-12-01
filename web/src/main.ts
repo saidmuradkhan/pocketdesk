@@ -10,10 +10,13 @@ import { handleScreenMsg, initScreenView, screenHello, screenOffline, screenShow
 import { renderStats } from './stats';
 import { emit, pushStats, store } from './store';
 import { abortTransfers, handleTransferMsg, initTransfer, setFiles, setPcClip } from './transfer';
-import { $, settings, toast } from './ui';
+import { $, applyTheme, settings, toast } from './ui';
 
 type Tab = 'panel' | 'deck' | 'pad' | 'screen' | 'stats' | 'transfer';
 const TABS: Tab[] = ['panel', 'deck', 'pad', 'screen', 'stats', 'transfer'];
+
+applyTheme();
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => applyTheme());
 
 // Offer the Android app to Android phones that use a browser tab.
 document.querySelectorAll<HTMLAnchorElement>('.get-apk').forEach((a) => {
@@ -27,6 +30,18 @@ if (!pairing) {
   $('pair').hidden = false;
 } else {
   start(pairing);
+}
+
+/** Reload at most once per PC version, so a mismatch can never loop. */
+function reloadOnce(version: string): boolean {
+  try {
+    if (sessionStorage.getItem('pocketdesk.reloadedFor') === version) return false;
+    sessionStorage.setItem('pocketdesk.reloadedFor', version);
+  } catch {
+    return false;
+  }
+  location.reload();
+  return true;
 }
 
 function start({ token, mode }: Pairing): void {
@@ -71,6 +86,8 @@ function start({ token, mode }: Pairing): void {
   conn.onMessage = (m) => {
     switch (m.t) {
       case 'hello':
+        // The PC was updated while this page stayed open: load the new page it serves.
+        if (conn.mode === 'lan' && m.version && m.version !== __APP_VERSION__ && reloadOnce(m.version)) return;
         host = m.host;
         $('host').textContent = m.host;
         setPadPlatform(m.platform);
@@ -154,6 +171,8 @@ function start({ token, mode }: Pairing): void {
     });
     document.body.dataset.tab = t;
     $('deck-edit').hidden = t !== 'deck';
+    $('deck-only').hidden = t !== 'deck';
+    if (t !== 'deck') setDeckOnly(false);
     $('panel-edit').hidden = t !== 'panel';
     panelShown(t === 'panel');
     screenShown(t === 'screen');
@@ -187,11 +206,14 @@ function start({ token, mode }: Pairing): void {
     panelShown(tab === 'panel');
   };
   autofs.onchange = () => settings.set('autoFs', autofs.checked ? '1' : '0');
+  const theme = $<HTMLSelectElement>('theme');
+  theme.onchange = () => applyTheme(theme.value);
   $('settings-btn').onclick = () => {
     sens.value = String(settings.sens);
     scrollSens.value = String(settings.scrollSens);
     haptics.checked = settings.haptics;
     autofs.checked = settings.autoFs;
+    theme.value = document.documentElement.dataset.theme ?? '';
     try {
       wakelock.checked = localStorage.getItem('pocketdesk.wakelock') !== '0';
     } catch {
@@ -213,6 +235,43 @@ function start({ token, mode }: Pairing): void {
     }
   });
 
+  // Deck layout options (remembered on this phone).
+  const pref = (k: string, def: boolean) => {
+    try {
+      const v = localStorage.getItem(k);
+      return v == null ? def : v === '1';
+    } catch {
+      return def;
+    }
+  };
+  const setPref = (k: string, on: boolean) => {
+    try {
+      localStorage.setItem(k, on ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+  };
+  const applyDeckPrefs = () => {
+    document.body.classList.toggle('no-deck-media', !pref('pocketdesk.deckMedia', true));
+    document.body.classList.toggle('no-deck-vol', !pref('pocketdesk.deckVol', true));
+  };
+  applyDeckPrefs();
+  const deckMedia = $<HTMLInputElement>('deck-media');
+  const deckVol = $<HTMLInputElement>('deck-vol');
+  deckMedia.onchange = () => (setPref('pocketdesk.deckMedia', deckMedia.checked), applyDeckPrefs());
+  deckVol.onchange = () => (setPref('pocketdesk.deckVol', deckVol.checked), applyDeckPrefs());
+  $('settings-btn').addEventListener('click', () => {
+    deckMedia.checked = pref('pocketdesk.deckMedia', true);
+    deckVol.checked = pref('pocketdesk.deckVol', true);
+  });
+  // "Buttons only": hide the header, tab bar, media and volume rows.
+  function setDeckOnly(on: boolean): void {
+    document.body.classList.toggle('deck-only', on);
+    setPref('pocketdesk.deckOnly', on);
+  }
+  $('deck-only').onclick = () => setDeckOnly(true);
+  $('deck-exit').onclick = () => setDeckOnly(false);
+
   initScreen();
   initDeck(conn);
   initControls(conn);
@@ -221,6 +280,7 @@ function start({ token, mode }: Pairing): void {
   initTransfer(conn);
   initScreenView(conn);
   show(TABS.includes(saved as Tab) ? (saved as Tab) : 'panel');
+  if (tab === 'deck' && pref('pocketdesk.deckOnly', false)) setDeckOnly(true);
 
   // Reconnect quickly when the phone wakes up or the network comes back.
   document.addEventListener('visibilitychange', () => {

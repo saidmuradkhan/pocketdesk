@@ -20,15 +20,17 @@
 |---|---|
 | 🪟 **Desk panel** | Swipeable pages of widgets for a phone that sits on your desk: clock, weather, CPU / GPU / RAM / network charts, now playing, volume & mic, AI sessions, links, pomodoro, timers, webhook values, Home Assistant and more. Edit pages and pick templates right on the phone. Widgets scale down to fit any screen size. |
 | 🔗 **Links** | Put your favourite YouTube songs, sites or Google searches on the panel; one tap opens them on the PC. |
-| 🤖 **AI coding** | See your Claude Code sessions live and answer its permission prompts (**Allow** / **Deny**) from the phone, so a long task doesn't stall while you're away from the keyboard. |
-| 🎛️ **Deck** | A Stream Deck-style grid of buttons: keyboard shortcuts, type text, open websites, launch apps/files, media keys. Add, edit, recolour and reorder them right on the phone. Buttons resize to always fit the screen. |
+| 🤖 **AI coding** | See Claude Code, Codex and Gemini CLI sessions live and answer from the phone: **Allow** / **Always allow** / **Deny**, and pick answers when the agent asks a multiple-choice question. Any other tool or script can ask the phone too, through a small local API. |
+| 🎛️ **Deck** | A Stream Deck-style grid of buttons: keyboard shortcuts, type text, open websites, launch apps/files, media keys. Add, edit and recolour them right on the phone; long-press and drag to reorder. Buttons resize to always fit the screen, and **buttons-only** mode hides everything else. |
 | 📱 **Any orientation** | One-tap portrait ⇄ landscape switch and automatic full screen on first tap. |
 | 🔊 **Control** | System volume and microphone mute, multi-step macros, a process list with "close app", Home Assistant buttons. |
 | 🪝 **Automation** | Scripts, CI or a home server can push values and notifications to the phone with a single HTTP request. |
 | 🖱️ **Touchpad** | Move with one finger, tap to click, two-finger tap for right-click, two-finger scroll, double-tap-and-hold to drag. Built-in keyboard with Esc/Tab/arrows/Win/⌘ keys. |
 | 📈 **Stats** | Live CPU (with history), RAM, GPU, temperature, disk, network speed, battery and uptime. |
 | 🔁 **Transfer** | See the PC clipboard and copy it to your phone, send text to the PC clipboard (or type it), upload photos/files to the PC, download files the PC shares. |
-| 🖥️ **Screen** | See the PC's screen on the phone and use it by touch: tap to click, two quick taps to double-click, long-press for right-click, drag to drag, pinch to zoom, two fingers to scroll. Works on Wi-Fi and from anywhere. |
+| 🖥️ **Screen** | See the PC's screen on the phone and use it by touch: tap to click, two quick taps to double-click, long-press for right-click, drag to drag, pinch to zoom, two fingers to scroll, or use the touchpad strip under the picture. Works on Wi-Fi and from anywhere. |
+| 🌓 **Light & dark** | Follows the phone's and the PC's theme, or pick one in Settings. |
+| ⬆️ **Updates** | The desktop app updates itself (Windows, Linux) and the phone page updates with it. The Android app offers new versions in-app. |
 | 🌍 **Anywhere** | Optional: control your PC from mobile data or another city through a relay. Messages are end-to-end encrypted, so the relay can't read them. |
 | 🔒 **Private** | On Wi-Fi nothing leaves your network. No account, no tracking. Each phone pairs with a secret code from a QR scan. |
 
@@ -64,10 +66,29 @@ In **Anywhere** mode the phone opens the UI from the relay instead, and both sid
 
 All of these are optional and set up in the **Integrations** section of the desktop window.
 
-**Claude Code.** *Connect Claude Code* adds HTTP hooks to `~/.claude/settings.json` (a backup is kept; *Disconnect* removes
-only PocketDesk's entries). Claude Code then reports session events to PocketDesk on `127.0.0.1` with a secret header.
-When it would ask for permission, the phone shows the request; if no phone answers within ~110 s, or no phone is
-connected, Claude Code simply asks in the terminal as usual. Restart running sessions after connecting.
+**AI coding agents.** *Connect* adds PocketDesk's hooks to the agent's settings (a backup is kept; *Disconnect* removes
+only PocketDesk's entries). Restart running sessions after connecting. If no phone answers within ~110 s, or no phone is
+connected, the agent simply asks in the terminal as usual.
+
+| Agent | Settings file | On the phone |
+|---|---|---|
+| Claude Code | `~/.claude/settings.json` (HTTP hooks) | Allow / Always allow / Deny, multiple-choice questions |
+| Codex CLI | `~/.codex/config.toml` (run `/hooks` in Codex once to trust them) | Allow / Deny |
+| Gemini CLI | `~/.gemini/settings.json` | Sessions and "needs you" alerts |
+
+Codex and Gemini use command hooks, so they run a small script (`~/.pocketdesk/pocketdesk-hook.js`, needs Node.js) that
+forwards the event to PocketDesk.
+
+**Any other tool.** Ask the phone a question and wait for the answer (the key is shown in the desktop window; only
+programs on this PC can call it):
+
+```bash
+curl -s -X POST http://127.0.0.1:7420/api/ai/ask -H "X-PocketDesk-Key: <key>" -H "Content-Type: application/json" \
+  -d '{"agent":"deploy-bot","title":"Deploy to production?","detail":"3 new commits","options":["Deploy","Cancel"]}'
+# → {"answer":"Deploy"}   (null if nobody answered; "timeout" in seconds, up to 280)
+```
+
+`POST /api/ai/status` with `{"agent","project","state":"working|waiting|idle|done","detail"}` shows progress in the AI widget.
 
 **Webhooks.** POST JSON to the address shown in the desktop window:
 
@@ -171,7 +192,8 @@ scripts/       Icon generator
 - [x] Control from anywhere through an end-to-end encrypted relay
 - [ ] HTTPS on the LAN (unlocks phone clipboard read, wake lock, offline app)
 - [x] Desk panel with widgets, Claude Code prompts, volume, macros, webhooks, Home Assistant
-- [ ] Codex and other AI coding agents
+- [x] Codex, Gemini CLI and any other tool through a local API
+- [x] Automatic updates
 - [ ] AI assistant: "open Spotify and set volume to 30%"
 - [ ] Deck pages and per-app profiles, import/export
 - [x] Screen view with touch control

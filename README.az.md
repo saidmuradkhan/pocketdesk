@@ -20,11 +20,13 @@
 |---|---|
 | 🪟 **Masa paneli** | Masada dayanan telefon üçün swipe ilə dəyişən səhifələr: saat, hava, CPU / GPU / RAM / şəbəkə qrafikləri, hazırda çalan mahnı, səs və mikrofon, AI sessiyaları, pomodoro, taymer, webhook dəyərləri, Home Assistant və s. Səhifələri və şablonları birbaşa telefondan dəyiş. Widget-lər istənilən ekran ölçüsünə sığmaq üçün kiçilir. |
 | 🔗 **Linklər** | Sevdiyin YouTube mahnılarını, saytları və ya Google axtarışlarını panelə qoy — bir toxunuşla PC-də açılır. |
-| 🤖 **AI coding** | Claude Code sessiyalarını canlı gör və onun icazə sorğularına (**Allow** / **Deny**) telefondan cavab ver — klaviaturadan uzaqda olanda uzun tapşırıq dayanıb qalmasın. |
-| 🎛️ **Deck** | Stream Deck tipli düymələr: klaviatura qısayolları, mətn yazmaq, sayt açmaq, proqram/fayl açmaq, media düymələri. Düymələri birbaşa telefondan əlavə edir, dəyişir, rəngləyir və yerini dəyişirsən. |
+| 🤖 **AI coding** | Claude Code, Codex və Gemini CLI sessiyalarını canlı gör və telefondan cavab ver: **Allow** / **Always allow** / **Deny**, agent seçimli sual verəndə isə cavabı seç. Başqa istənilən alət və ya skript də kiçik lokal API ilə telefona sual göndərə bilər. |
+| 🎛️ **Deck** | Stream Deck tipli düymələr: klaviatura qısayolları, mətn yazmaq, sayt açmaq, proqram/fayl açmaq, media düymələri. Düymələri birbaşa telefondan əlavə edir, dəyişir, rəngləyirsən; yerini dəyişmək üçün basıb saxla və sürüşdür. **Yalnız düymələr** rejimi qalan hər şeyi gizlədir. |
 | 🔊 **İdarə** | Sistem səsi və mikrofonu söndürmək, çoxaddımlı makrolar, proseslər siyahısı və "proqramı bağla", Home Assistant düymələri. |
 | 🪝 **Avtomatlaşdırma** | Skriptlər, CI və ya ev serveri bir HTTP sorğusu ilə telefona dəyər və bildiriş göndərə bilər. |
-| 🖥️ **Ekran** | PC-nin ekranını telefonda gör və toxunaraq idarə et: toxunuş — klik, iki sürətli toxunuş — iki dəfə klik, basıb saxlamaq — sağ klik, sürükləmək, iki barmaqla zoom və scroll. Həm Wi-Fi-da, həm uzaqdan işləyir. |
+| 🖥️ **Ekran** | PC-nin ekranını telefonda gör və toxunaraq idarə et: toxunuş — klik, iki sürətli toxunuş — iki dəfə klik, basıb saxlamaq — sağ klik, sürükləmək, iki barmaqla zoom və scroll, ya da şəklin altındakı touchpad. Həm Wi-Fi-da, həm uzaqdan işləyir. |
+| 🌓 **Gecə və gündüz** | Telefonun və PC-nin temasına uyğunlaşır, ya da ayarlardan seç. |
+| ⬆️ **Yeniləmələr** | Desktop app özünü yeniləyir (Windows, Linux), telefon səhifəsi də onunla birgə yenilənir. Android app yeni versiyanı özü təklif edir. |
 | 🖱️ **Touchpad** | Bir barmaqla hərəkət, toxunuşla klik, iki barmaqla toxunuş — sağ klik, iki barmaqla scroll, iki dəfə toxunub saxlamaqla sürükləmək. Esc/Tab/oxlar/Win/⌘ düymələri olan klaviatura. |
 | 📈 **Stats** | Canlı CPU (tarixçə ilə), RAM, GPU, temperatur, disk, şəbəkə sürəti, batareya və uptime. |
 | 🔁 **Transfer** | PC clipboard-unu telefona köçür, telefondan mətni PC clipboard-una göndər (və ya birbaşa yazdır), şəkil/faylları PC-yə yüklə, PC-nin paylaşdığı faylları yüklə. |
@@ -48,8 +50,10 @@
 
 Hamısı istəyə bağlıdır və desktop pəncərəsinin **Integrations** bölməsində qurulur.
 
-- **Claude Code:** *Connect Claude Code* `~/.claude/settings.json`-a HTTP hook-lar əlavə edir (ehtiyat nüsxə saxlanılır).
-  İcazə sorğusu telefona gəlir; ~110 saniyədə cavab olmasa, Claude Code adi qaydada terminalda soruşur.
+- **AI agentlər:** *Connect* agentin ayarlarına hook-lar əlavə edir (ehtiyat nüsxə saxlanılır). Claude Code — Allow /
+  Always allow / Deny və seçimli suallar; Codex CLI — Allow / Deny (Codex-də bir dəfə `/hooks` işlət); Gemini CLI —
+  sessiyalar və bildirişlər. ~110 saniyədə cavab olmasa, agent adi qaydada terminalda soruşur. Başqa alətlər üçün
+  `POST /api/ai/ask` var (nümunə desktop pəncərəsində və ingiliscə README-də).
 - **Webhook-lar:** desktop pəncərəsində göstərilən ünvana JSON göndər, məs.
   `{"id":"build","title":"CI","value":"passing"}` və ya `{"title":"NAS","notify":"Backup bitdi"}`.
 - **Home Assistant:** ünvanı və long-lived access token-i yaz. Token yalnız PC-də qalır.

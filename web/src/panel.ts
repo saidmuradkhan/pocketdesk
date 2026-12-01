@@ -400,7 +400,7 @@ function body(w: Widget): string {
         ? `<button class="w-ask" data-act="ai-open">⚠️ ${prompts.length} waiting for your answer</button>`
         : '';
       if (!sessions.length) {
-        return `<span class="w-label">AI sessions</span>${ask}${empty('No Claude Code session yet. Connect it in the PocketDesk window on the PC.')}`;
+        return `<span class="w-label">AI sessions</span>${ask}${empty('No AI session yet. Connect Claude Code, Codex or Gemini in the PocketDesk window on the PC.')}`;
       }
       const label = { working: 'working', waiting: 'needs you', idle: 'idle' };
       return `<span class="w-label">AI sessions</span>${ask}<ul class="w-list">${sessions

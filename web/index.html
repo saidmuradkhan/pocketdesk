@@ -33,6 +33,9 @@
         <button id="panel-edit" class="icon-btn" aria-label="Edit panel" hidden>
           <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg>
         </button>
+        <button id="deck-only" class="icon-btn" aria-label="Show only the buttons, full screen">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        </button>
         <button id="deck-edit" class="icon-btn" aria-label="Edit buttons">
           <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg>
         </button>
@@ -78,6 +81,7 @@
             <button id="mic-mute" class="ghost" aria-label="Mute microphone">🎙️</button>
           </div>
           <div id="deck" class="deck"></div>
+          <button id="deck-exit" class="deck-exit" aria-label="Leave full-screen buttons">✕</button>
           <div id="deck-tools" class="deck-tools" hidden>
             <button id="deck-add">＋ Add button</button>
             <button id="deck-reset" class="ghost danger">Reset</button>
@@ -111,6 +115,7 @@
 
         <!-- SCREEN -->
         <section id="view-screen" class="view screen-view" hidden>
+          <div class="scr-main">
           <div id="scr-stage" class="scr-stage">
             <div id="scr-box" class="scr-box">
               <video id="scr-video" playsinline muted autoplay></video>
@@ -124,6 +129,10 @@
             </div>
             <button id="scr-zoom" class="scr-zoom" hidden aria-label="Fit to screen">⤢</button>
           </div>
+          <div id="scr-pad" class="pad scr-pad">
+            <span class="pad-hint">Touchpad · tap to click · two fingers: scroll / right-click</span>
+          </div>
+          </div>
           <div class="scr-bar">
             <select id="scr-display" hidden aria-label="Monitor"></select>
             <span id="scr-info" class="muted small"></span>
@@ -132,6 +141,7 @@
             <button data-key="tab">Tab</button>
             <button data-key="backspace">⌫</button>
             <button data-key="enter">⏎</button>
+            <button id="scr-pad-btn" aria-label="Show or hide the touchpad">🖱️</button>
             <button id="scr-kbd" aria-label="Keyboard">⌨️</button>
           </div>
           <textarea id="scr-kbd-input" class="kbd-input" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Keyboard input"></textarea>
@@ -245,6 +255,15 @@
         <h2>Settings</h2>
         <label>Touchpad speed <input id="sens" type="range" min="0.5" max="4" step="0.1" /></label>
         <label>Scroll speed <input id="scroll-sens" type="range" min="0.3" max="3" step="0.1" /></label>
+        <label>Theme
+          <select id="theme">
+            <option value="">Same as phone</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+        <label class="check"><input id="deck-media" type="checkbox" /> Deck: show media buttons</label>
+        <label class="check"><input id="deck-vol" type="checkbox" /> Deck: show volume</label>
         <label class="check"><input id="haptics" type="checkbox" /> Vibrate on tap (Android)</label>
         <label class="check"><input id="autofs" type="checkbox" /> Go full screen on first tap</label>
         <label class="check"><input id="wakelock" type="checkbox" /> Keep the screen on in Panel</label>
@@ -275,15 +294,11 @@
     <dialog id="ai-dlg" class="sheet ai-sheet">
       <form method="dialog">
         <p class="muted small" id="ai-where"></p>
-        <h2 id="ai-title">Claude wants to run a tool</h2>
+        <h2 id="ai-title">An AI agent wants to run a tool</h2>
         <pre id="ai-detail" class="clip"></pre>
+        <div id="ai-questions" class="ai-questions"></div>
         <p class="muted small" id="ai-left"></p>
-        <div class="row">
-          <button value="later" class="ghost" formnovalidate>Later</button>
-          <span class="grow"></span>
-          <button value="deny" class="ghost danger">Deny</button>
-          <button value="allow">Allow</button>
-        </div>
+        <div class="row ai-actions" id="ai-actions"></div>
       </form>
     </dialog>
 

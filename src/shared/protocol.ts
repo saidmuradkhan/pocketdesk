@@ -75,7 +75,22 @@ export interface HaState {
 }
 
 // ---- AI coding sessions (Claude Code, Codex)
-export type AiAgent = 'claude' | 'codex';
+/** 'claude', 'codex', 'gemini', or any name a script sends to the PocketDesk API. */
+export type AiAgent = string;
+/** A button on the phone for an AI prompt. */
+export interface AiChoice {
+  id: string;
+  label: string;
+  style?: 'allow' | 'deny'; // colours the button
+  detail?: string;
+}
+/** A multiple-choice question an agent asks (Claude Code's AskUserQuestion). */
+export interface AiQuestion {
+  question: string;
+  header: string;
+  options: { label: string; description: string }[];
+  multiSelect: boolean;
+}
 export interface AiSession {
   id: string;
   agent: AiAgent;
@@ -92,6 +107,9 @@ export interface AiPrompt {
   project: string;
   tool: string;
   detail: string; // the command, file path or other input, shortened
+  kind?: 'permission' | 'question'; // missing from PCs older than 0.5
+  choices?: AiChoice[];
+  questions?: AiQuestion[];
   created: number;
   expires: number;
 }
@@ -169,7 +187,9 @@ export type ClientMsg =
   | { t: 'procs' }
   | { t: 'proc.kill'; pid: number }
   | { t: 'panel.save'; pages: PanelPage[] }
-  | { t: 'ai.answer'; id: string; allow: boolean }
+  // choice: an AiChoice id; answers: question → chosen label(s) for 'question' prompts.
+  // allow is kept for PCs older than 0.5.
+  | { t: 'ai.answer'; id: string; allow: boolean; choice?: string; answers?: Record<string, string> }
   | { t: 'ha.call'; service: string; entity: string }
   | { t: 'open.url'; url: string } // a Links widget: open a site / video / song on the PC
   // Screen view: video over WebRTC, or JPEG frames when a direct connection isn't possible.

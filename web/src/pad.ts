@@ -114,6 +114,15 @@ function onUp(e: PointerEvent): void {
   }
 }
 
+/** Make an element work as a touchpad (the Touchpad tab, and the strip under the Screen view). */
+export function attachPad(el: HTMLElement): void {
+  el.addEventListener('pointerdown', onDown);
+  el.addEventListener('pointermove', onMove);
+  el.addEventListener('pointerup', onUp);
+  el.addEventListener('pointercancel', onUp);
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
 function holdButton(el: HTMLElement, button: MouseButton): void {
   // Physical-style button: press = down, release = up (so it can drag together with the pad).
   let down = false;
@@ -183,12 +192,7 @@ export function setPadPlatform(p: string): void {
 
 export function initPad(c: Conn): void {
   conn = c;
-  const pad = $('pad');
-  pad.addEventListener('pointerdown', onDown);
-  pad.addEventListener('pointermove', onMove);
-  pad.addEventListener('pointerup', onUp);
-  pad.addEventListener('pointercancel', onUp);
-  pad.addEventListener('contextmenu', (e) => e.preventDefault());
+  attachPad($('pad'));
 
   holdButton($('btn-left'), 'left');
   holdButton($('btn-right'), 'right');
