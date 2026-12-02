@@ -14,7 +14,7 @@ export interface UpdateState {
 }
 
 const RELEASES = 'https://github.com/saidmuradkhan/pocketdesk/releases/latest';
-const EVERY_MS = 6 * 3600_000;
+const EVERY_MS = 30 * 60_000; // GitHub allows far more checks than this
 const selfInstall = process.platform !== 'darwin';
 
 /** Emits 'change' whenever the state changes. */

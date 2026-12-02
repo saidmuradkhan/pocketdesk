@@ -90,10 +90,11 @@ class MainActivity : Activity() {
 
     // ------------------------------------------------------------------ app updates
     // The phone page itself comes from the PC, so it updates with the desktop app. This only
-    // updates the app shell: look at the latest GitHub release a few times a day and offer it.
+    // updates the app shell: look at the latest GitHub release (at most every 30 minutes, when the app
+    // starts or comes back to the screen) and offer it.
     private fun checkForUpdate() {
         val now = System.currentTimeMillis()
-        if (now - prefs.getLong("updChecked", 0) < 6 * 3600_000L) return
+        if (now - prefs.getLong("updChecked", 0) < 30 * 60_000L) return
         prefs.edit().putLong("updChecked", now).apply()
         Thread {
             try {
@@ -167,6 +168,12 @@ class MainActivity : Activity() {
         val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(done, filter, Context.RECEIVER_EXPORTED)
         else @Suppress("UnspecifiedRegisterReceiverFlag") registerReceiver(done, filter)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The app usually stays open in the background, so check again when it comes back.
+        checkForUpdate()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
