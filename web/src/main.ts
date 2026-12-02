@@ -5,6 +5,7 @@ import { initDeck, setDeck } from './deck';
 import { initPanel, panelNeeds, panelShown, setPanel } from './panel';
 import { initPad, setPadPlatform } from './pad';
 import { androidBrowser, APK_URL, nativeApp } from './native';
+import { initReminders, syncReminders } from './reminders';
 import { initScreen } from './screen';
 import { handleScreenMsg, initScreenView, screenHello, screenOffline, screenShown } from './screenview';
 import { renderStats } from './stats';
@@ -102,6 +103,7 @@ function start({ token, mode }: Pairing): void {
         emit('ai');
         syncSubs(true);
         screenHello(m.screen);
+        syncReminders();
         break;
       case 'panel':
         setPanel(m.pages);
@@ -279,6 +281,7 @@ function start({ token, mode }: Pairing): void {
   initPad(conn);
   initTransfer(conn);
   initScreenView(conn);
+  initReminders(conn);
   show(TABS.includes(saved as Tab) ? (saved as Tab) : 'panel');
   if (tab === 'deck' && pref('pocketdesk.deckOnly', false)) setDeckOnly(true);
 

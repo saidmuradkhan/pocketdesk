@@ -8,6 +8,16 @@ export interface NativeApp {
   forget(): void;
   saveFile(name: string, base64: string): boolean;
   openExternal(url: string): void;
+  // Reminders (app 0.6+). Results of async calls arrive as 'pd-voice' / 'pd-mail' window events.
+  listen?(lang: string): void;
+  reminders?(): string;
+  saveReminder?(json: string): string; // '' or an error message
+  deleteReminder?(id: string): void;
+  mailSettings?(): string;
+  setMailSettings?(json: string): string;
+  testMail?(): void;
+  alarmStatus?(): string;
+  fixAlarm?(what: string): void;
 }
 
 export const nativeApp: NativeApp | null = (window as Window & { PocketDeskApp?: NativeApp }).PocketDeskApp ?? null;

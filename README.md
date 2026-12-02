@@ -29,6 +29,7 @@
 | 📈 **Stats** | Live CPU (with history), RAM, GPU, temperature, disk, network speed, battery and uptime. |
 | 🔁 **Transfer** | See the PC clipboard and copy it to your phone, send text to the PC clipboard (or type it), upload photos/files to the PC, download files the PC shares. |
 | 🖥️ **Screen** | See the PC's screen on the phone and use it by touch: tap to click, two quick taps to double-click, long-press for right-click, drag to drag, pinch to zoom, two fingers to scroll, or use the touchpad strip under the picture. Works on Wi-Fi and from anywhere. |
+| ⏰ **Reminders** | Say "remind me tomorrow at 9 to call the doctor" (Azerbaijani, English or Russian). The Android app rings a real alarm and can email you at that time, even with the PC off; the PC rings too when it's on. |
 | 🌓 **Light & dark** | Follows the phone's and the PC's theme, or pick one in Settings. |
 | ⬆️ **Updates** | The desktop app updates itself (Windows, Linux) and the phone page updates with it. The Android app offers new versions in-app. |
 | 🌍 **Anywhere** | Optional: control your PC from mobile data or another city through a relay. Messages are end-to-end encrypted, so the relay can't read them. |
@@ -89,6 +90,14 @@ curl -s -X POST http://127.0.0.1:7420/api/ai/ask -H "X-PocketDesk-Key: <key>" -H
 ```
 
 `POST /api/ai/status` with `{"agent","project","state":"working|waiting|idle|done","detail"}` shows progress in the AI widget.
+
+**Reminders (Android app).** Tap ⏰, then the microphone, and say something like *"sabah saat 9-da həkimə zəng etməyi
+xatırlat"* or *"remind me in 20 minutes to check the oven"*. Check the time and text, then save. At that time the phone rings
+an alarm over the lock screen (Stop / Snooze 10 min) and, if you chose it, emails you. Email goes straight from the phone
+over SMTP: enter the address to send to, a Gmail address and a Google
+[app password](https://myaccount.google.com/apppasswords) under *Email settings*; the password is encrypted with the
+Android Keystore. Emails that can't go out (no internet) are sent when the phone is back online. The PC keeps a copy of
+upcoming reminders and shows its own alarm window when it's running.
 
 **Webhooks.** POST JSON to the address shown in the desktop window:
 

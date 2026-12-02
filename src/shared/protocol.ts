@@ -192,6 +192,8 @@ export type ClientMsg =
   | { t: 'ai.answer'; id: string; allow: boolean; choice?: string; answers?: Record<string, string> }
   | { t: 'ha.call'; service: string; entity: string }
   | { t: 'open.url'; url: string } // a Links widget: open a site / video / song on the PC
+  // The phone's upcoming reminders (the Android app owns them); the PC rings its own alarm too.
+  | { t: 'reminders'; items: { id: string; at: number; text: string }[] }
   // Screen view: video over WebRTC, or JPEG frames when a direct connection isn't possible.
   | { t: 'scr.start'; display?: string; mode: 'rtc' | 'jpeg' }
   | { t: 'scr.stop' }

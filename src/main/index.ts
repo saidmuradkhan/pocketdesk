@@ -42,6 +42,7 @@ import { getAudio, getNowPlaying, setAudio, stopMediaHelper } from './media';
 import { lanAddresses } from './network';
 import { haEntities, sanitizePanel } from './panel';
 import { RemoteLink } from './remote';
+import { PcAlarms } from './alarms';
 import { ScreenShare } from './screen';
 import { Updater } from './updater';
 import { LocalServer, type ApiRequest } from './server';
@@ -60,6 +61,7 @@ let ai: AiBridge;
 let ha: HomeAssistant;
 let scr: ScreenShare;
 let updater: Updater;
+let alarms: PcAlarms;
 const hooks = new HookStore();
 let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -238,6 +240,9 @@ function handleMessage(msg: ClientMsg, reply: (m: ServerMsg) => void, ws: object
         void pollHa();
         break;
       }
+      case 'reminders':
+        alarms.set(msg.items);
+        break;
       case 'open.url':
         openUrl(String(msg.url).trim().slice(0, 2000));
         break;
@@ -628,6 +633,11 @@ app.whenReady().then(async () => {
   ha = new HomeAssistant(() => cfg.ha);
   scr = new ScreenShare(ROOT, path.join(__dirname, '..', 'preload'));
   updater = new Updater();
+  alarms = new PcAlarms(ROOT, path.join(__dirname, '..', 'preload'), (items) => {
+    cfg.reminders = items;
+    saveConfig(cfg);
+  });
+  alarms.set(cfg.reminders, false);
   updater.on('change', () => void pushState());
   let wasViewing = false;
   scr.on('change', () => {

@@ -25,6 +25,7 @@
 | 🔊 **İdarə** | Sistem səsi və mikrofonu söndürmək, çoxaddımlı makrolar, proseslər siyahısı və "proqramı bağla", Home Assistant düymələri. |
 | 🪝 **Avtomatlaşdırma** | Skriptlər, CI və ya ev serveri bir HTTP sorğusu ilə telefona dəyər və bildiriş göndərə bilər. |
 | 🖥️ **Ekran** | PC-nin ekranını telefonda gör və toxunaraq idarə et: toxunuş — klik, iki sürətli toxunuş — iki dəfə klik, basıb saxlamaq — sağ klik, sürükləmək, iki barmaqla zoom və scroll, ya da şəklin altındakı touchpad. Həm Wi-Fi-da, həm uzaqdan işləyir. |
+| ⏰ **Xatırlatmalar** | "Sabah saat 9-da həkimə zəng etməyi xatırlat" de (azərbaycanca, ingiliscə və ya rusca). Android app həmin vaxt əsl budilnik çalır və istəsən mail göndərir — PC söndürülü olsa belə. PC açıqdırsa, o da zəng çalır. |
 | 🌓 **Gecə və gündüz** | Telefonun və PC-nin temasına uyğunlaşır, ya da ayarlardan seç. |
 | ⬆️ **Yeniləmələr** | Desktop app özünü yeniləyir (Windows, Linux), telefon səhifəsi də onunla birgə yenilənir. Android app yeni versiyanı özü təklif edir. |
 | 🖱️ **Touchpad** | Bir barmaqla hərəkət, toxunuşla klik, iki barmaqla toxunuş — sağ klik, iki barmaqla scroll, iki dəfə toxunub saxlamaqla sürükləmək. Esc/Tab/oxlar/Win/⌘ düymələri olan klaviatura. |

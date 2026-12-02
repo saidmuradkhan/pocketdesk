@@ -1,6 +1,12 @@
 package io.github.pocketdesk
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.app.NotificationManager
+import android.content.ActivityNotFoundException
+import android.content.pm.PackageManager
+import android.provider.Settings
+import android.speech.RecognizerIntent
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.DownloadManager
@@ -36,6 +42,7 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.net.HttpURLConnection
 import java.net.URL
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -270,6 +277,11 @@ class MainActivity : Activity() {
             fileCallback = null
             return
         }
+        if (requestCode == VOICE) {
+            val text = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            emit("pd-voice", if (text != null) JSONObject().put("text", text) else JSONObject())
+            return
+        }
         super.onActivityResult(requestCode, resultCode, data)
     }
 
@@ -370,10 +382,103 @@ class MainActivity : Activity() {
         @JavascriptInterface fun openExternal(url: String) = runOnUiThread {
             if (url.startsWith("https://")) runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
         }
+
+        // -------------------------------------------------------- reminders
+        /** Speech to text with the phone's recognizer; the result comes back as a 'pd-voice' event. */
+        @JavascriptInterface fun listen(lang: String) = runOnUiThread { this@MainActivity.listen(lang) }
+
+        @JavascriptInterface fun reminders(): String = JSONArray(Reminders.all(this@MainActivity)).toString()
+
+        @JavascriptInterface fun saveReminder(json: String): String {
+            val err = runCatching { Reminders.save(this@MainActivity, JSONObject(json)) }.getOrElse { it.message ?: "Invalid reminder" }
+            if (err.isEmpty()) runOnUiThread { askAlarmPermissions() }
+            return err
+        }
+
+        @JavascriptInterface fun deleteReminder(id: String) = Reminders.remove(this@MainActivity, id)
+
+        @JavascriptInterface fun mailSettings(): String = Mailer.settings(this@MainActivity).toString()
+
+        @JavascriptInterface fun setMailSettings(json: String): String {
+            val err = runCatching { Mailer.saveSettings(this@MainActivity, JSONObject(json)) }.getOrElse { it.message ?: "Invalid settings" }
+            if (err.isEmpty()) Mailer.retryLater(this@MainActivity)
+            return err
+        }
+
+        @JavascriptInterface fun testMail() {
+            Thread {
+                val err = Mailer.test(this@MainActivity)
+                emit("pd-mail", JSONObject().put("ok", err.isEmpty()).put("text", err))
+            }.start()
+        }
+
+        /** What Android would stop the alarm from doing: {notifications, exact, fullScreen}. */
+        @JavascriptInterface fun alarmStatus(): String {
+            val nm = getSystemService(NotificationManager::class.java)
+            return JSONObject()
+                .put("notifications", nm.areNotificationsEnabled())
+                .put("exact", Reminders.exactAllowed(this@MainActivity))
+                .put("fullScreen", Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent())
+                .toString()
+        }
+
+        @JavascriptInterface fun fixAlarm(what: String) = runOnUiThread { this@MainActivity.fixAlarm(what) }
+    }
+
+    // ------------------------------------------------------------ reminders
+    private fun emit(event: String, detail: JSONObject) = runOnUiThread {
+        web.evaluateJavascript(
+            "window.dispatchEvent(new CustomEvent(${JSONObject.quote(event)},{detail:$detail}))",
+            null,
+        )
+    }
+
+    private fun listen(lang: String) {
+        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang)
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say your reminder")
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(i, VOICE)
+        } catch (e: ActivityNotFoundException) {
+            emit("pd-voice", JSONObject().put("error", "This phone has no speech recognition. Install the Google app."))
+        }
+    }
+
+    /** Notifications (Android 13+) are needed for the alarm to ring; ask the first time a reminder is saved. */
+    private fun askAlarmPermissions() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFY)
+        }
+        Alarm.ensureChannel(this)
+    }
+
+    private fun fixAlarm(what: String) {
+        val pkg = Uri.parse("package:$packageName")
+        val intent = when {
+            what == "notifications" && Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+                shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) -> {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFY)
+                return
+            }
+            what == "notifications" && Build.VERSION.SDK_INT >= 26 ->
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            what == "exact" && Build.VERSION.SDK_INT >= 31 -> Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg)
+            what == "fullScreen" && Build.VERSION.SDK_INT >= 34 -> Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg)
+            else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
+        }
+        runCatching { startActivity(intent) }
     }
 
     companion object {
         private const val PICK_FILES = 41
+        private const val VOICE = 42
+        private const val NOTIFY = 43
     }
 }
 

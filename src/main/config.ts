@@ -27,6 +27,8 @@ export interface Config {
   ha: HaConfig;
   /** Let paired phones view this screen. */
   screenShare: boolean;
+  /** Copy of the phone's upcoming reminders, so the PC can ring too (the Android app owns them). */
+  reminders: { id: string; at: number; text: string }[];
 }
 
 const file = () => path.join(app.getPath('userData'), 'config.json');
@@ -48,6 +50,7 @@ function defaults(): Config {
     pushFromLan: false,
     ha: { url: '', token: '' },
     screenShare: true,
+    reminders: [],
   };
 }
 
@@ -64,6 +67,7 @@ export function loadConfig(): Config {
   if (!cfg.relayUrl) cfg.relayUrl = DEFAULT_RELAY;
   if (!Array.isArray(cfg.panel)) cfg.panel = defaultPanel();
   if (!cfg.ha || typeof cfg.ha !== 'object') cfg.ha = { url: '', token: '' };
+  if (!Array.isArray(cfg.reminders)) cfg.reminders = [];
   saveConfig(cfg);
   return cfg;
 }

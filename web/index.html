@@ -45,6 +45,9 @@
         <button id="fs-btn" class="icon-btn" aria-label="Full screen">
           <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
         </button>
+        <button id="rem-btn" class="icon-btn" aria-label="Reminders">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M5 4 2.5 6.5M19 4l2.5 2.5"/></svg>
+        </button>
         <button id="settings-btn" class="icon-btn" aria-label="Settings">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>
         </button>
@@ -299,6 +302,57 @@
         <div id="ai-questions" class="ai-questions"></div>
         <p class="muted small" id="ai-left"></p>
         <div class="row ai-actions" id="ai-actions"></div>
+      </form>
+    </dialog>
+
+    <!-- Reminders: voice → alarm + email, run by the Android app -->
+    <dialog id="rem-dlg" class="sheet rem-sheet">
+      <form method="dialog">
+        <div class="card-head"><h2>⏰ Reminders</h2><button value="close" class="ghost" formnovalidate>Close</button></div>
+        <div id="rem-noapp" hidden>
+          <p class="muted small">Reminders ring an alarm on the phone and can email you, even when the PC is off.
+            They need the PocketDesk Android app (version 0.6 or newer).</p>
+          <a class="btn" href="https://github.com/saidmuradkhan/pocketdesk/releases/latest" target="_blank" rel="noopener">📲 Get the Android app</a>
+        </div>
+        <div id="rem-main">
+          <button type="button" id="rem-mic" class="rem-mic"><span class="rem-mic-icon">🎤</span><span>Tap and say your reminder</span>
+            <small>“sabah saat 9-da həkimə zəng etməyi xatırlat”</small></button>
+          <div id="rem-edit" class="rem-edit" hidden>
+            <label>What<input id="rem-text" maxlength="200" autocomplete="off" /></label>
+            <label>When<input id="rem-at" type="datetime-local" /></label>
+            <label class="check"><input id="rem-email" type="checkbox" /> Also send me an email</label>
+            <div class="row"><button type="button" id="rem-cancel" class="ghost">Cancel</button><span class="grow"></span><button type="button" id="rem-save">Save reminder</button></div>
+          </div>
+          <div id="rem-perm" class="rem-perm" hidden></div>
+          <ul id="rem-list" class="list rem-list"></ul>
+          <div class="row wrap">
+            <button type="button" id="rem-new" class="ghost">＋ Type one</button>
+            <button type="button" id="rem-mail-btn" class="ghost">✉️ Email settings</button>
+            <span class="grow"></span>
+            <select id="rem-lang" aria-label="Voice language">
+              <option value="az-AZ">Azərbaycanca</option>
+              <option value="en-US">English</option>
+              <option value="ru-RU">Русский</option>
+            </select>
+          </div>
+        </div>
+        <div id="rem-mail" class="rem-mail" hidden>
+          <h2>Email for reminders</h2>
+          <label>Send reminders to<input id="mail-to" type="email" placeholder="you@example.com" autocomplete="off" /></label>
+          <label>Send from (Gmail address)<input id="mail-from" type="email" placeholder="yourname@gmail.com" autocomplete="off" /></label>
+          <label>App password<input id="mail-pass" type="password" autocomplete="off" /></label>
+          <p class="muted small">In your Google account turn on 2-Step Verification, then create an
+            <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">app password</a>
+            and paste it here. It is stored encrypted on this phone only; the phone sends the email itself.</p>
+          <details>
+            <summary class="muted small">Another mail provider</summary>
+            <label>SMTP server (SSL)<input id="mail-host" placeholder="smtp.gmail.com" autocomplete="off" /></label>
+            <label>Port<input id="mail-port" type="number" placeholder="465" /></label>
+          </details>
+          <div class="row"><button type="button" id="mail-back" class="ghost">Back</button><span class="grow"></span>
+            <button type="button" id="mail-test" class="ghost">Send test</button><button type="button" id="mail-save">Save</button></div>
+          <p id="mail-result" class="small muted"></p>
+        </div>
       </form>
     </dialog>
 
