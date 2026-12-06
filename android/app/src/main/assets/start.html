@@ -93,6 +93,8 @@
             $('pairtext').textContent = '✓ Paired' + (d.host ? ' with ' + d.host : '') + '. Connecting…';
           } else if (d.state === 'waiting') {
             $('pairtext').innerHTML = 'Waiting for the computer… In PocketDesk on the PC open the <b>Bluetooth</b> tab and click <b>Pair a phone over Bluetooth</b>.';
+          } else if (d.info) {
+            if ($('paircode').hidden) $('pairtext').textContent = d.info;
           } else if (d.state === 'online') {
             $('pairtext').textContent = 'Computer found…';
           } else if (d.state === 'error') {

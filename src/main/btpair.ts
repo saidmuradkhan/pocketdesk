@@ -17,6 +17,7 @@ export interface PairState {
   code: string;
   phone: string;
   error: string;
+  detail: string; // the last Bluetooth step, to see where it stops
 }
 
 /** What the phone gets: everything it needs to connect, over Bluetooth and later over Wi-Fi. */
@@ -53,7 +54,7 @@ export async function pairKey(shared: Uint8Array): Promise<CryptoKey> {
 
 /** Emits 'change' when the state changes and 'paired' (phone name) when done. */
 export class BtPairing extends EventEmitter {
-  state: PairState = { status: 'idle', code: '', phone: '', error: '' };
+  state: PairState = { status: 'idle', code: '', phone: '', error: '', detail: '' };
   private scanner: BtScanner | null = null;
   private keys: webcrypto.CryptoKeyPair | null = null;
   private pcKey: Uint8Array | null = null;
@@ -78,9 +79,10 @@ export class BtPairing extends EventEmitter {
         if (this.scanner === scanner && this.state.status !== 'done') this.set({ status: 'searching', code: '', phone: '' });
       },
       message: (text) => void this.onMessage(text).catch((e) => this.fail(e instanceof Error ? e.message : String(e))),
-    });
+      log: (text) => this.set({ detail: text }),
+    }, 'pair');
     this.scanner = scanner;
-    this.set({ status: 'searching', code: '', phone: '', error: '' });
+    this.set({ status: 'searching', code: '', phone: '', error: '', detail: '' });
     this.timer = setTimeout(() => this.fail('No phone found. Try again, and tap “Pair over Bluetooth” in the Android app.'), TIMEOUT_MS);
     await scanner.start();
   }

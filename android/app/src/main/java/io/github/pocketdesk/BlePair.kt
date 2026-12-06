@@ -58,7 +58,7 @@ class BlePair(
             ?: "${Build.MANUFACTURER} ${Build.MODEL}"
 
     private fun onLink(ev: JSONObject) {
-        if (ev.has("state")) {
+        if (ev.has("state") || ev.has("info")) {
             if (!done) onEvent(ev)
             return
         }

@@ -24,6 +24,8 @@ export const serviceUuid = (room: string) =>
 /** Emits 'connect' (reply, peer), 'message' (msg, reply, peer), 'disconnect' (peer), 'clients', 'status'. */
 export class BtLink extends EventEmitter {
   status: BtStatus = 'off';
+  /** The last Bluetooth step or error, shown in the desktop window. */
+  detail = '';
   private scanner: BtScanner | null = null;
   private box: Box | null = null;
   private peer: Peer | null = null;
@@ -55,7 +57,11 @@ export class BtLink extends EventEmitter {
         if (this.scanner) this.setStatus('searching');
       },
       message: (payload) => this.onPayload(payload),
-    });
+      log: (text) => {
+        this.detail = text;
+        this.emit('status', this.status);
+      },
+    }, 'connect');
     this.scanner = scanner;
     this.setStatus('searching');
     await scanner.start();

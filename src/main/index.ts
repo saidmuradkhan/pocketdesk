@@ -141,7 +141,7 @@ async function desktopState() {
     received: recentReceived.map((p) => path.basename(p)),
     shared: server.sharedList(),
     screen: { enabled: cfg.screenShare, viewing: scr.active },
-    bluetooth: { enabled: cfg.bluetooth, status: bt.status, clients: bt.clientCount, pair: btPair.state },
+    bluetooth: { enabled: cfg.bluetooth, status: bt.status, detail: bt.detail, clients: bt.clientCount, pair: btPair.state },
     version: app.getVersion(),
     update: updater.state,
     accessibilityNeeded: process.platform === 'darwin' && !systemPreferences.isTrustedAccessibilityClient(false),
@@ -613,9 +613,16 @@ function registerIpc(): void {
     await pushState();
   });
   ipcMain.handle('bt-pair', async (_e, action: unknown) => {
-    if (action === 'start') await btPair.start().catch((e) => console.error('[bt-pair]', e));
-    else if (action === 'confirm') await btPair.confirm();
-    else btPair.cancel();
+    if (action === 'start') {
+      // One Bluetooth search at a time: pause the normal one while pairing.
+      bt.stop();
+      await btPair.start().catch((e) => console.error('[bt-pair]', e));
+    } else if (action === 'confirm') {
+      await btPair.confirm();
+    } else {
+      btPair.cancel();
+      startBluetooth();
+    }
   });
   ipcMain.handle('update-check', () => updater.check());
   ipcMain.handle('update-install', () => updater.install());
@@ -664,7 +671,10 @@ app.whenReady().then(async () => {
     relay: cfg.remote ? remoteUrl() : '',
     host: os.hostname(),
   }));
-  btPair.on('change', () => void pushState());
+  btPair.on('change', () => {
+    if (btPair.state.status === 'error') startBluetooth(); // pairing gave up: resume the normal search
+    void pushState();
+  });
   // A phone just got the pairing code over Bluetooth: start the normal Bluetooth connection.
   btPair.on('paired', () => {
     cfg.bluetooth = true;

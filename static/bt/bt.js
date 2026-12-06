@@ -17,15 +17,38 @@ let busy = false;
 let incoming = []; // pieces of the current message, decoded together (UTF-8 may span packets)
 let sending = Promise.resolve();
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const why = (e) => (e && (e.name ? e.name + ': ' : '') + (e.message || e)) || 'unknown error';
+
 window.pd = {
   async scan() {
     if (busy || (device && device.gatt.connected)) return;
     busy = true;
+    let step = 'looking for the phone';
     try {
+      if (!navigator.bluetooth) throw new Error('Web Bluetooth is not available on this computer');
+      const available = await navigator.bluetooth.getAvailability().catch(() => true);
+      if (!available) throw new Error('Bluetooth is off or missing on this computer');
       device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC] }] });
+      pdbt.log('found the phone' + (device.name ? ' (' + device.name + ')' : ''));
       device.addEventListener('gattserverdisconnected', onDisconnect);
+      step = 'connecting';
       const server = await device.gatt.connect();
-      const service = await server.getPrimaryService(SVC);
+      pdbt.log('connected, reading its services');
+      // Windows sometimes needs a moment after connecting before the services can be read.
+      step = 'reading the services';
+      let service = null;
+      for (let i = 1; i <= 4 && !service; i++) {
+        try {
+          service = await server.getPrimaryService(SVC);
+        } catch (e) {
+          pdbt.log('services, try ' + i + ': ' + why(e));
+          if (i === 4) throw e;
+          await sleep(700 * i);
+          if (!device.gatt.connected) await device.gatt.connect();
+        }
+      }
+      step = 'opening the channel';
       rx = await service.getCharacteristic(RX);
       const tx = await service.getCharacteristic(TX);
       tx.addEventListener('characteristicvaluechanged', (e) => {
@@ -34,9 +57,11 @@ window.pd = {
       });
       await tx.startNotifications();
       incoming = [];
+      pdbt.log('ready');
       pdbt.state('connected');
-    } catch {
+    } catch (e) {
       // Not found this round, or the connection failed: the PC asks again in a few seconds.
+      if (!(step === 'looking for the phone' && e && e.name === 'NotFoundError')) pdbt.log('failed while ' + step + ': ' + why(e));
       rx = null;
       if (device && device.gatt.connected) device.gatt.disconnect();
     } finally {
@@ -46,6 +71,7 @@ window.pd = {
 };
 
 function onDisconnect() {
+  pdbt.log('the phone disconnected');
   rx = null;
   incoming = [];
   pdbt.state('searching');

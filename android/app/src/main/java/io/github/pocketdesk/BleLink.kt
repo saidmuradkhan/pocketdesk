@@ -72,6 +72,11 @@ class BleLink(private val ctx: Context, private val service: UUID, private val o
         onEvent(JSONObject().put("state", state).put("text", text))
     }
 
+    /** Progress for the screen ("the computer connected…"); the connection page ignores it. */
+    private fun info(text: String) {
+        onEvent(JSONObject().put("info", text))
+    }
+
     fun start() {
         val adapter = manager?.adapter
         when {
@@ -115,8 +120,16 @@ class BleLink(private val ctx: Context, private val service: UUID, private val o
     // ------------------------------------------------------------ advertising
     private val advCallback = object : AdvertiseCallback() {
         override fun onStartFailure(errorCode: Int) {
+            // Already advertising with this callback: that's fine, keep going.
+            if (errorCode == ADVERTISE_FAILED_ALREADY_STARTED) return
             advertising = false
-            emit("error", "Couldn't start Bluetooth advertising (code $errorCode)")
+            val why = when (errorCode) {
+                ADVERTISE_FAILED_DATA_TOO_LARGE -> "the advertisement is too large"
+                ADVERTISE_FAILED_TOO_MANY_ADVERTISERS -> "too many apps are advertising over Bluetooth"
+                ADVERTISE_FAILED_FEATURE_UNSUPPORTED -> "this phone can't advertise over Bluetooth LE"
+                else -> "Bluetooth error $errorCode"
+            }
+            emit("error", "Couldn't make the phone visible over Bluetooth: $why")
         }
     }
 
@@ -208,7 +221,10 @@ class BleLink(private val ctx: Context, private val service: UUID, private val o
 
         override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
             if (newState == BluetoothProfile.STATE_CONNECTED) {
-                if (central == null) central = device
+                if (central == null) {
+                    central = device
+                    info("The computer connected, setting up…")
+                }
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED && device == central) {
                 central = null
                 subscribed = false
@@ -219,7 +235,8 @@ class BleLink(private val ctx: Context, private val service: UUID, private val o
                 }
                 synchronized(incoming) { incoming.reset() }
                 emit("waiting")
-                advertising = false
+                info("The computer disconnected (status $status). Waiting for it to try again…")
+                // Advertising keeps running until a PC subscribes; restart it only if it was stopped.
                 startAdvertising()
             }
         }

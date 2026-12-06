@@ -154,6 +154,8 @@ function renderBluetooth(b) {
       ? '● Phone connected over Bluetooth'
       : 'Looking for your phone… open the Android app and choose Connect over Bluetooth.';
   st.className = 'small ' + (b.status === 'connected' ? 'ok' : 'muted');
+  $('bt-detail').hidden = !b.enabled || !b.detail;
+  $('bt-detail').textContent = b.detail ? 'Last step: ' + b.detail : '';
 }
 $('bt-toggle').onclick = () => api.setBluetooth($('bt-toggle').textContent.startsWith('Turn on'));
 
@@ -164,6 +166,8 @@ function renderPairing(p) {
   $('bt-pair-code').hidden = p.status !== 'code';
   $('bt-pair-code').textContent = p.code ? p.code.slice(0, 3) + ' ' + p.code.slice(3) : '';
   $('bt-pair-actions').hidden = !busy;
+  $('bt-pair-detail').hidden = !busy || !p.detail;
+  $('bt-pair-detail').textContent = p.detail ? 'Last step: ' + p.detail : '';
   $('bt-pair-ok').hidden = p.status !== 'code';
   $('bt-pair-text').innerHTML =
     {

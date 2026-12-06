@@ -1,7 +1,8 @@
 // A hidden window that finds a phone advertising a given Bluetooth LE service, connects to it
 // with Web Bluetooth and moves text messages both ways (static/bt). Used for normal Bluetooth
 // connections (btlink.ts) and for pairing a new phone (btpair.ts).
-import { BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, ipcMain } from 'electron';
+import fs from 'node:fs';
 import path from 'node:path';
 
 const SCAN_EVERY_MS = 12_000;
@@ -11,6 +12,21 @@ export interface ScannerEvents {
   connected(): void;
   disconnected(): void;
   message(text: string): void;
+  /** A step or an error, for the desktop window. */
+  log?(text: string): void;
+}
+
+/** Bluetooth steps go to <userData>/bluetooth.log too, so a failed connection can be looked at later. */
+export function btLog(text: string): void {
+  const line = `${new Date().toISOString()} ${text}\n`;
+  console.log('[bt]', text);
+  try {
+    const file = path.join(app.getPath('userData'), 'bluetooth.log');
+    if (fs.existsSync(file) && fs.statSync(file).size > 200_000) fs.renameSync(file, file + '.old');
+    fs.appendFileSync(file, line);
+  } catch {
+    /* logging must never break Bluetooth */
+  }
 }
 
 export class BtScanner {
@@ -34,12 +50,18 @@ export class BtScanner {
   private readonly onRecv = (e: Electron.IpcMainEvent, text: unknown) => {
     if (this.mine(e) && typeof text === 'string') this.events.message(text);
   };
+  private readonly onLog = (e: Electron.IpcMainEvent, text: unknown) => {
+    if (!this.mine(e) || typeof text !== 'string') return;
+    btLog(`${this.label}: ${text}`);
+    this.events.log?.(text);
+  };
 
   constructor(
     private readonly root: string,
     private readonly preloadDir: string,
     private readonly service: string,
     private readonly events: ScannerEvents,
+    private readonly label = 'bt',
   ) {}
 
   private mine(e: Electron.IpcMainEvent): boolean {
@@ -49,6 +71,8 @@ export class BtScanner {
   async start(): Promise<void> {
     ipcMain.on('bt:state', this.onState);
     ipcMain.on('bt:recv', this.onRecv);
+    ipcMain.on('bt:log', this.onLog);
+    btLog(`${this.label}: start, service ${this.service}`);
     const win = new BrowserWindow({
       show: false,
       width: 320,
@@ -81,6 +105,7 @@ export class BtScanner {
         };
       }
       if (devices.length) {
+        btLog(`${this.label}: Windows found ${devices.map((d) => d.deviceName || d.deviceId).join(', ')}`);
         clearTimeout(this.pick.timer);
         this.pick = null;
         callback(devices[0].deviceId);
@@ -93,6 +118,7 @@ export class BtScanner {
   stop(): void {
     ipcMain.removeListener('bt:state', this.onState);
     ipcMain.removeListener('bt:recv', this.onRecv);
+    ipcMain.removeListener('bt:log', this.onLog);
     if (this.scanTimer) clearTimeout(this.scanTimer);
     this.scanTimer = null;
     if (this.pick) clearTimeout(this.pick.timer);

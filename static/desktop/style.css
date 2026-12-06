@@ -118,3 +118,5 @@ input[type=url] {
 
 .bt-pair { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
 .pair-code { font: 700 38px/1.1 ui-monospace, 'Cascadia Mono', Consolas, monospace; letter-spacing: 4px; color: var(--accent); }
+
+.detail { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 11px; word-break: break-word; }
