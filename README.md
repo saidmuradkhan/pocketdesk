@@ -33,6 +33,7 @@
 | 🌓 **Light & dark** | Follows the phone's and the PC's theme, or pick one in Settings. |
 | ⬆️ **Updates** | The desktop app updates itself (Windows, Linux) and the phone page updates with it. The Android app offers new versions in-app. |
 | 🌍 **Anywhere** | Optional: control your PC from mobile data or another city through a relay. Messages are end-to-end encrypted, so the relay can't read them. |
+| 🔵 **Bluetooth** | No Wi-Fi or internet? The Android app can talk to the PC over Bluetooth LE: deck, touchpad, panel, stats, clipboard and small files (screen view needs Wi-Fi or Anywhere). End-to-end encrypted with your pairing code. |
 | 🔒 **Private** | On Wi-Fi nothing leaves your network. No account, no tracking. Each phone pairs with a secret code from a QR scan. |
 
 ## How it works
@@ -98,6 +99,13 @@ over SMTP: enter the address to send to, a Gmail address and a Google
 [app password](https://myaccount.google.com/apppasswords) under *Email settings*; the password is encrypted with the
 Android Keystore. Emails that can't go out (no internet) are sent when the phone is back online. The PC keeps a copy of
 upcoming reminders and shows its own alarm window when it's running.
+
+**Bluetooth.** Pair the phone once with a QR code, then turn on *Bluetooth* in the desktop window (third tab) and choose
+*Connect over Bluetooth* in the Android app's settings (or on its start screen when Wi-Fi isn't reachable). The phone acts
+as a Bluetooth LE device whose service id is derived from the pairing code, and the PC finds and connects to it with
+Electron's Web Bluetooth, so there is nothing to pair in the system Bluetooth settings. Messages are sealed with the same
+AES-GCM key as Anywhere mode. Over Bluetooth the app shows its own bundled copy of the phone page. Bluetooth LE moves
+roughly 10-50 KB/s: fine for everything except screen view (turned off) and big files (20 MB limit).
 
 **Webhooks.** POST JSON to the address shown in the desktop window:
 

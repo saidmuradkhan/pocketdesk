@@ -13,6 +13,7 @@ import { $, copyText, fmtBytes, toast } from './ui';
 
 let conn: Conn;
 let pcClip = '';
+const BT_MAX = 20 * 1024 ** 2; // Bluetooth LE moves roughly 10-50 KB a second
 
 export function setPcClip(text: string): void {
   pcClip = text;
@@ -79,7 +80,7 @@ function uploadRow(name: string): Row {
 }
 
 function upload(file: File): void {
-  if (conn.mode === 'remote') return uploadRemote(file);
+  if (conn.mode !== 'lan') return uploadRemote(file);
   const row = uploadRow(file.name);
   const xhr = new XMLHttpRequest();
   xhr.open('POST', `/api/upload?name=${encodeURIComponent(file.name)}`);
@@ -122,6 +123,7 @@ const downs = new Map<string, RemoteDown>();
 
 function uploadRemote(file: File): void {
   const row = uploadRow(file.name);
+  if (conn.mode === 'bt' && file.size > BT_MAX) return row.finish(false, 'Too big for Bluetooth (max 20 MB) — use Wi-Fi');
   if (file.size > MAX_RELAY_UPLOAD) return row.finish(false, 'Too big (max 2 GB over the internet)');
   const id = rid();
   if (!conn.send({ t: 'up.start', id, name: file.name, size: file.size })) return row.finish(false, 'Not connected');
@@ -154,6 +156,7 @@ async function pumpUp(up: RemoteUp): Promise<void> {
 }
 
 function downloadRemote(f: SharedFile, label: HTMLElement): void {
+  if (conn.mode === 'bt' && f.size > BT_MAX) return toast('Too big for Bluetooth (max 20 MB) — use Wi-Fi', 'error');
   if (f.size > MAX_RELAY_DOWNLOAD) return toast('Too big to download over the internet (max 512 MB)', 'error');
   if ([...downs.values()].some((d) => d.label === label)) return;
   const req = rid();

@@ -3,6 +3,11 @@ package io.github.pocketdesk
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationManager
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
+import android.webkit.WebResourceResponse
+import java.io.ByteArrayInputStream
+import java.io.IOException
 import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
 import android.provider.Settings
@@ -58,6 +63,8 @@ class MainActivity : Activity() {
     private var lastError = ""
 
     private val prefs by lazy { getSharedPreferences("pocketdesk", Context.MODE_PRIVATE) }
+    private var ble: BleLink? = null
+    private var wantBluetooth = false // waiting for a permission or for Bluetooth to be turned on
     private var savedUrl: String?
         get() = prefs.getString("url", null)
         set(v) = prefs.edit().putString("url", v).apply()
@@ -84,8 +91,115 @@ class MainActivity : Activity() {
         }
 
         val url = savedUrl
-        if (url != null) web.loadUrl(url) else showStart()
+        when {
+            prefs.getString("conn", "wifi") == "bt" && pairingToken() != null && bluetoothReady() -> enterBluetooth()
+            url != null -> web.loadUrl(url)
+            else -> showStart()
+        }
         checkForUpdate()
+    }
+
+    override fun onDestroy() {
+        ble?.stop()
+        ble = null
+        super.onDestroy()
+    }
+
+    // ------------------------------------------------------------ Bluetooth
+    // Over Bluetooth there is no PC to load the page from, so the app shows the copy bundled in
+    // assets/web (served as https://app.pocketdesk/ by shouldInterceptRequest) and BleLink carries
+    // the messages. The page encrypts them with the pairing code before they reach BleLink.
+
+    /** The pairing code from the saved QR link. */
+    private fun pairingToken(): String? =
+        savedUrl?.let { Regex("[#&]t=([\\w-]+)").find(it)?.groupValues?.get(1) }
+
+    private fun btPermissions(): Array<String> =
+        if (Build.VERSION.SDK_INT >= 31) {
+            arrayOf(Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT)
+        } else {
+            emptyArray()
+        }
+
+    private fun bluetoothReady(): Boolean =
+        btPermissions().all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED } &&
+            getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true
+
+    private fun hasBluetoothLe(): Boolean =
+        packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE) &&
+            getSystemService(BluetoothManager::class.java)?.adapter != null
+
+    /** Ask for what's missing (permission, Bluetooth on), then switch. */
+    @SuppressLint("MissingPermission") // the permissions are requested just above the calls that need them
+    private fun useBluetooth(on: Boolean) {
+        if (!on) return leaveBluetooth()
+        if (pairingToken() == null) {
+            return showStart("Pair with your computer first: scan the QR code once over Wi-Fi or Anywhere.")
+        }
+        wantBluetooth = true
+        val missing = btPermissions().filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty()) return requestPermissions(missing.toTypedArray(), BT_PERMS)
+        val adapter = getSystemService(BluetoothManager::class.java)?.adapter
+            ?: return showStart("This phone has no Bluetooth.")
+        if (!adapter.isEnabled) {
+            @Suppress("DEPRECATION")
+            return runCatching { startActivityForResult(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), BT_ENABLE) }
+                .getOrElse { showStart("Turn on Bluetooth, then try again.") }
+        }
+        wantBluetooth = false
+        enterBluetooth()
+    }
+
+    private fun enterBluetooth() {
+        val token = pairingToken() ?: return
+        prefs.edit().putString("conn", "bt").apply()
+        ble?.stop()
+        val link = BleLink(this, token) { ev -> emit("pd-bt", ev) }
+        ble = link
+        web.loadUrl("https://$APP_HOST/index.html#t=$token&b=1")
+        link.start()
+    }
+
+    private fun leaveBluetooth() {
+        ble?.stop()
+        ble = null
+        prefs.edit().putString("conn", "wifi").apply()
+        savedUrl?.let { web.loadUrl(it) } ?: showStart()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, results)
+        if (requestCode != BT_PERMS || !wantBluetooth) return
+        if (results.isNotEmpty() && results.all { it == PackageManager.PERMISSION_GRANTED }) {
+            useBluetooth(true)
+        } else {
+            wantBluetooth = false
+            Toast.makeText(this, "PocketDesk needs the Nearby devices permission for Bluetooth", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** Serve the bundled page (assets/web) at https://app.pocketdesk/. */
+    private fun bundled(request: WebResourceRequest): WebResourceResponse? {
+        if (request.url.host != APP_HOST) return null
+        val path = (request.url.path ?: "").trimStart('/').ifEmpty { "index.html" }
+        if (path.contains("..")) return null
+        val type = when (path.substringAfterLast('.', "")) {
+            "html" -> "text/html"
+            "js", "mjs" -> "text/javascript"
+            "css" -> "text/css"
+            "png" -> "image/png"
+            "svg" -> "image/svg+xml"
+            "ico" -> "image/x-icon"
+            "json", "webmanifest" -> "application/manifest+json"
+            "woff2" -> "font/woff2"
+            else -> "application/octet-stream"
+        }
+        return try {
+            val text = type.startsWith("text/") || type.endsWith("json") || type.endsWith("xml")
+            WebResourceResponse(type, if (text) "utf-8" else null, assets.open("web/$path"))
+        } catch (e: IOException) {
+            WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+        }
     }
 
     // ------------------------------------------------------------------ app updates
@@ -242,17 +356,20 @@ class MainActivity : Activity() {
     private inner class Client : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val url = request.url.toString()
-            if (url.startsWith("file:///android_asset/") || sameSite(url)) return false
+            if (url.startsWith("file:///android_asset/") || sameSite(url) || request.url.host == APP_HOST) return false
             // Anything else (GitHub, the weather site…) opens in the phone's browser.
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, request.url)) }
             return true
         }
 
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+            bundled(request)
+
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (!request.isForMainFrame || !sameSite(request.url.toString())) return
             showStart(
                 "Can't reach your computer at ${request.url.host}. Check that PocketDesk is running " +
-                    "and the phone is on the same Wi-Fi, then try again."
+                    "and the phone is on the same Wi-Fi, then try again, or connect over Bluetooth."
             )
         }
     }
@@ -282,6 +399,10 @@ class MainActivity : Activity() {
         if (requestCode == PICK_FILES) {
             fileCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
             fileCallback = null
+            return
+        }
+        if (requestCode == BT_ENABLE) {
+            if (wantBluetooth && resultCode == RESULT_OK) useBluetooth(true) else wantBluetooth = false
             return
         }
         if (requestCode == VOICE) {
@@ -430,6 +551,19 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface fun fixAlarm(what: String) = runOnUiThread { this@MainActivity.fixAlarm(what) }
+
+        // -------------------------------------------------------- Bluetooth
+        @JavascriptInterface fun hasBluetooth(): Boolean = hasBluetoothLe()
+
+        @JavascriptInterface fun useBluetooth(on: Boolean) = runOnUiThread { this@MainActivity.useBluetooth(on) }
+
+        /** An encrypted message from the page to the PC. */
+        @JavascriptInterface fun btSend(payload: String) {
+            ble?.send(payload)
+        }
+
+        /** "waiting", "online", "error" or "off", for a page that just loaded. */
+        @JavascriptInterface fun btState(): String = ble?.state ?: "off"
     }
 
     // ------------------------------------------------------------ reminders
@@ -486,6 +620,9 @@ class MainActivity : Activity() {
         private const val PICK_FILES = 41
         private const val VOICE = 42
         private const val NOTIFY = 43
+        private const val BT_PERMS = 44
+        private const val BT_ENABLE = 45
+        private const val APP_HOST = "app.pocketdesk"
     }
 }
 

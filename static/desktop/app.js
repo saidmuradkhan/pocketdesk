@@ -56,6 +56,7 @@ function render(s) {
   $('scr-live').hidden = !s.screen.viewing;
   renderUpdate(s);
   renderRemote(s.remote);
+  renderBluetooth(s.bluetooth);
   renderIntegrations(s.integrations);
 
   const rec = $('received');
@@ -66,14 +67,17 @@ function render(s) {
 // ---- "Same Wi-Fi" / "Anywhere" tabs
 let tab = 'lan';
 try {
-  if (localStorage.getItem('pocketdesk.tab') === 'net') tab = 'net';
+  const t = localStorage.getItem('pocketdesk.tab');
+  if (t === 'net' || t === 'bt') tab = t;
 } catch {}
 function showTab(t) {
   tab = t;
   $('tab-lan').classList.toggle('on', t === 'lan');
   $('tab-net').classList.toggle('on', t === 'net');
+  $('tab-bt').classList.toggle('on', t === 'bt');
   $('pane-lan').hidden = t !== 'lan';
   $('pane-net').hidden = t !== 'net';
+  $('pane-bt').hidden = t !== 'bt';
   try {
     localStorage.setItem('pocketdesk.tab', t);
   } catch {}
@@ -81,6 +85,7 @@ function showTab(t) {
 showTab(tab);
 $('tab-lan').onclick = () => showTab('lan');
 $('tab-net').onclick = () => showTab('net');
+$('tab-bt').onclick = () => showTab('bt');
 
 let relayEdited = false;
 function renderRemote(r) {
@@ -136,6 +141,20 @@ $('upd-check').onclick = (e) => {
   e.preventDefault();
   api.checkUpdate();
 };
+
+// ---- Bluetooth
+function renderBluetooth(b) {
+  $('bt-toggle').textContent = b.enabled ? 'Turn off Bluetooth' : 'Turn on Bluetooth';
+  $('bt-toggle').className = b.enabled ? 'ghost' : '';
+  const st = $('bt-status');
+  st.textContent = !b.enabled
+    ? ''
+    : b.status === 'connected'
+      ? '● Phone connected over Bluetooth'
+      : 'Looking for your phone… open the Android app and choose Connect over Bluetooth.';
+  st.className = 'small ' + (b.status === 'connected' ? 'ok' : 'muted');
+}
+$('bt-toggle').onclick = () => api.setBluetooth($('bt-toggle').textContent.startsWith('Turn on'));
 
 // ---- integrations
 let lastPushUrl = '';

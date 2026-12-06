@@ -45,6 +45,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Bundle the phone page into the app (it is shown over Bluetooth)
+        run: |
+          npm ci --ignore-scripts
+          npx vite build
+          mkdir -p android/app/src/main/assets/web
+          cp -r dist/web/. android/app/src/main/assets/web/
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

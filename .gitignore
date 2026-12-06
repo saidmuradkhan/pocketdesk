@@ -12,3 +12,5 @@ android/app/build/
 android/local.properties
 *.jks
 *.keystore
+# phone page copied into the APK by CI
+android/app/src/main/assets/web/

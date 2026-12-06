@@ -42,7 +42,7 @@ function flush(): void {
 // Through the relay every message costs a round trip on the internet: send at most ~30 a second.
 const queue = () => {
   if (frame) return;
-  frame = conn.mode === 'remote' ? window.setTimeout(flush, 33) : requestAnimationFrame(flush);
+  frame = conn.mode === 'remote' ? window.setTimeout(flush, 33) : conn.mode === 'bt' ? window.setTimeout(flush, 40) : requestAnimationFrame(flush);
 };
 
 function onDown(e: PointerEvent): void {

@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('pocketdesk', {
   regenToken: () => ipcRenderer.invoke('regen-token'),
   setRemote: (on: boolean) => ipcRenderer.invoke('set-remote', on),
   setRelayUrl: (url: string) => ipcRenderer.invoke('set-relay-url', url),
+  setBluetooth: (on: boolean) => ipcRenderer.invoke('set-bluetooth', on),
   aiAgent: (agent: string, on: boolean) => ipcRenderer.invoke('ai-agent', agent, on),
   pushLan: (on: boolean) => ipcRenderer.invoke('push-lan', on),
   pushRegen: () => ipcRenderer.invoke('push-regen'),

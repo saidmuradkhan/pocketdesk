@@ -29,6 +29,8 @@ export interface Config {
   screenShare: boolean;
   /** Copy of the phone's upcoming reminders, so the PC can ring too (the Android app owns them). */
   reminders: { id: string; at: number; text: string }[];
+  /** Look for the paired phone over Bluetooth (Android app). Off until turned on. */
+  bluetooth: boolean;
 }
 
 const file = () => path.join(app.getPath('userData'), 'config.json');
@@ -51,6 +53,7 @@ function defaults(): Config {
     ha: { url: '', token: '' },
     screenShare: true,
     reminders: [],
+    bluetooth: false,
   };
 }
 

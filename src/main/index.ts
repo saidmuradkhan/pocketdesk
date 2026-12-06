@@ -43,6 +43,7 @@ import { lanAddresses } from './network';
 import { haEntities, sanitizePanel } from './panel';
 import { RemoteLink } from './remote';
 import { PcAlarms } from './alarms';
+import { BtLink } from './btlink';
 import { ScreenShare } from './screen';
 import { Updater } from './updater';
 import { LocalServer, type ApiRequest } from './server';
@@ -62,6 +63,7 @@ let ha: HomeAssistant;
 let scr: ScreenShare;
 let updater: Updater;
 let alarms: PcAlarms;
+let bt: BtLink;
 const hooks = new HookStore();
 let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -72,11 +74,17 @@ const receiveDir = () => path.join(app.getPath('downloads'), 'PocketDesk');
 const QR_OPTS = { margin: 1, width: 560, color: { dark: '#0b0d12', light: '#ffffff' } };
 
 /** Phones connected over Wi-Fi plus phones connected through the relay. */
-const phoneCount = () => (server?.clientCount ?? 0) + (remote?.clientCount ?? 0);
+const phoneCount = () => (server?.clientCount ?? 0) + (remote?.clientCount ?? 0) + (bt?.clientCount ?? 0);
 
 function broadcast(m: ServerMsg): void {
   server.broadcast(m);
   remote.broadcast(m);
+  bt.broadcast(m);
+}
+
+function startBluetooth(): void {
+  if (cfg.bluetooth) void bt.start(cfg.token).catch((e) => console.error('[bt]', e));
+  else bt.stop();
 }
 
 /** Pairing link for "Anywhere" mode. The token stays in the fragment, so the relay never sees it. */
@@ -131,6 +139,7 @@ async function desktopState() {
     received: recentReceived.map((p) => path.basename(p)),
     shared: server.sharedList(),
     screen: { enabled: cfg.screenShare, viewing: scr.active },
+    bluetooth: { enabled: cfg.bluetooth, status: bt.status, clients: bt.clientCount },
     version: app.getVersion(),
     update: updater.state,
     accessibilityNeeded: process.platform === 'darwin' && !systemPreferences.isTrustedAccessibilityClient(false),
@@ -527,6 +536,8 @@ function registerIpc(): void {
     saveConfig(cfg);
     server.disconnectAll();
     startRemote(); // new token → new room
+    if (cfg.bluetooth) bt.broadcast({ t: 'revoked' });
+    startBluetooth(); // and a new Bluetooth service id
     await pushState();
   });
   ipcMain.handle('ai-agent', async (_e, agent: unknown, on: unknown) => {
@@ -593,6 +604,12 @@ function registerIpc(): void {
     if (!cfg.screenShare) scr.stop(undefined, 'Screen viewing was turned off on the PC');
     await pushState();
   });
+  ipcMain.handle('set-bluetooth', async (_e, on: unknown) => {
+    cfg.bluetooth = !!on;
+    saveConfig(cfg);
+    startBluetooth();
+    await pushState();
+  });
   ipcMain.handle('update-check', () => updater.check());
   ipcMain.handle('update-install', () => updater.install());
   ipcMain.handle('stop-screen', () => scr.stop(undefined, 'Stopped on the PC'));
@@ -633,6 +650,7 @@ app.whenReady().then(async () => {
   ha = new HomeAssistant(() => cfg.ha);
   scr = new ScreenShare(ROOT, path.join(__dirname, '..', 'preload'));
   updater = new Updater();
+  bt = new BtLink(ROOT, path.join(__dirname, '..', 'preload'));
   alarms = new PcAlarms(ROOT, path.join(__dirname, '..', 'preload'), (items) => {
     cfg.reminders = items;
     saveConfig(cfg);
@@ -672,8 +690,8 @@ app.whenReady().then(async () => {
     if (ha.configured && haEntities(cfg.panel).length) void pollHa();
   };
   // Wi-Fi phones and relay phones are handled the same way.
-  for (const link of [server, remote]) {
-    const viaRelay = link === remote;
+  for (const link of [server, remote, bt]) {
+    const viaRelay = link !== server; // the relay and Bluetooth: slower links, sealed messages
     link.on('message', (m: ClientMsg, r: (m: ServerMsg) => void, p: object) => handleMessage(m, r, p, viaRelay));
     link.on('connect', sayHello);
     link.on('disconnect', (peer: object) => {
@@ -685,6 +703,7 @@ app.whenReady().then(async () => {
     link.on('clients', () => void pushState());
   }
   remote.on('status', () => void pushState());
+  bt.on('status', () => void pushState());
   server.on('files', () => broadcast({ t: 'files', files: server.sharedList() }));
   server.on('received', (p: string) => {
     recentReceived.unshift(p);
@@ -703,6 +722,7 @@ app.whenReady().then(async () => {
   registerIpc();
   createTray();
   startRemote();
+  startBluetooth();
   // Keep the agents' hooks pointing at this port (it changes if 7420 is taken) and up to date.
   try {
     const hookPort = claudeHookPort();

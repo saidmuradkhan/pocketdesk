@@ -18,6 +18,11 @@ export interface NativeApp {
   testMail?(): void;
   alarmStatus?(): string;
   fixAlarm?(what: string): void;
+  // Bluetooth (app 0.7+): see conn.ts.
+  useBluetooth?(on: boolean): void;
+  hasBluetooth?(): boolean;
+  btSend?(payload: string): void;
+  btState?(): string;
 }
 
 export const nativeApp: NativeApp | null = (window as Window & { PocketDeskApp?: NativeApp }).PocketDeskApp ?? null;

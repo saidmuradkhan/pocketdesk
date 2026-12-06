@@ -50,6 +50,7 @@ function info(text: string): void {
 // ------------------------------------------------------------------ session
 function begin(m: Mode): void {
   closePeer();
+  if (conn.mode === 'bt') return message('Screen view needs Wi-Fi or Anywhere: Bluetooth is too slow for video. The touchpad below still works.');
   if (!helloSeen) return message('Connecting…');
   if (available === undefined) return message('Update PocketDesk on the computer to see its screen here.');
   if (!available) return message('Screen viewing is turned off in PocketDesk on the computer.', true);

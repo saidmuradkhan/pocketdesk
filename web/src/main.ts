@@ -48,6 +48,7 @@ function reloadOnce(version: string): boolean {
 function start({ token, mode }: Pairing): void {
   $('app').hidden = false;
   document.body.classList.toggle('remote', mode === 'remote');
+  document.body.classList.toggle('bt', mode === 'bt');
   const conn = new Conn(token, mode);
   let tab: Tab = 'deck';
   let host = '';
@@ -55,13 +56,16 @@ function start({ token, mode }: Pairing): void {
   const statusText: Record<Status, string> = {
     connecting: 'Connecting…',
     online: 'Connected',
-    offline: mode === 'remote' ? 'No internet — retrying…' : 'Reconnecting…',
-    nohost: 'Computer is offline — is PocketDesk running?',
+    offline: mode === 'remote' ? 'No internet — retrying…' : mode === 'bt' ? 'Bluetooth is off' : 'Reconnecting…',
+    nohost:
+      mode === 'bt'
+        ? 'Waiting for the computer — turn on Bluetooth in PocketDesk on the PC'
+        : 'Computer is offline — is PocketDesk running?',
     unpaired: 'Pairing code changed — scan the QR code again',
   };
   conn.onStatus = (s) => {
     $('dot').className = `dot ${s}`;
-    $('status').textContent = statusText[s];
+    $('status').textContent = s === 'offline' && mode === 'bt' && conn.btError ? conn.btError : statusText[s];
     if (!host) $('host').textContent = s === 'online' ? 'Computer' : 'PocketDesk';
     document.body.classList.toggle('offline', s !== 'online');
     if (s !== 'online') {
@@ -282,6 +286,15 @@ function start({ token, mode }: Pairing): void {
   initTransfer(conn);
   initScreenView(conn);
   initReminders(conn);
+
+  // Android app: switch between Wi-Fi / Anywhere and Bluetooth.
+  const app = (window as Window & { PocketDeskApp?: { useBluetooth?(on: boolean): void; hasBluetooth?(): boolean } }).PocketDeskApp;
+  const btBtn = $<HTMLButtonElement>('bt-switch');
+  if (app?.useBluetooth && (mode === 'bt' || app.hasBluetooth?.())) {
+    btBtn.hidden = false;
+    btBtn.textContent = mode === 'bt' ? '📶 Back to Wi-Fi / Anywhere' : '🔵 Connect over Bluetooth';
+    btBtn.onclick = () => app.useBluetooth!(mode !== 'bt');
+  }
   show(TABS.includes(saved as Tab) ? (saved as Tab) : 'panel');
   if (tab === 'deck' && pref('pocketdesk.deckOnly', false)) setDeckOnly(true);
 

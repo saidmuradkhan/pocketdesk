@@ -4,8 +4,21 @@ import type { ClientMsg, ServerMsg } from '../../src/shared/protocol';
 const TOKEN_KEY = 'pocketdesk.token';
 const MODE_KEY = 'pocketdesk.mode';
 
-/** 'lan': page served by the PC itself on Wi-Fi. 'remote': page served by the internet relay. */
-export type Mode = 'lan' | 'remote';
+/**
+ * 'lan': page served by the PC itself on Wi-Fi. 'remote': page served by the internet relay.
+ * 'bt': page bundled in the Android app, messages over Bluetooth through the app.
+ */
+export type Mode = 'lan' | 'remote' | 'bt';
+
+/** The Android app's Bluetooth bridge (window.PocketDeskApp, app 0.7+). */
+interface BtBridge {
+  btSend(payload: string): void;
+  btState(): string;
+}
+const btBridge = (): BtBridge | null => {
+  const app = (window as Window & { PocketDeskApp?: Partial<BtBridge> }).PocketDeskApp;
+  return app && typeof app.btSend === 'function' ? (app as BtBridge) : null;
+};
 
 export interface Pairing {
   token: string;
@@ -33,14 +46,15 @@ export function readPairing(): Pairing | null {
   // A fresh QR scan puts the token in the URL fragment, which browsers never send to a server.
   const m = location.hash.match(/[#&]t=([\w-]+)/);
   if (m) {
-    const mode: Mode = /[#&]r=1\b/.test(location.hash) ? 'remote' : 'lan';
+    const mode: Mode = /[#&]b=1\b/.test(location.hash) ? 'bt' : /[#&]r=1\b/.test(location.hash) ? 'remote' : 'lan';
     store(TOKEN_KEY, m[1]);
     store(MODE_KEY, mode);
     history.replaceState(null, '', location.pathname);
     return { token: m[1], mode };
   }
   const token = load(TOKEN_KEY);
-  return token ? { token, mode: load(MODE_KEY) === 'remote' ? 'remote' : 'lan' } : null;
+  const mode = load(MODE_KEY);
+  return token ? { token, mode: mode === 'remote' || mode === 'bt' ? mode : 'lan' } : null;
 }
 
 export function forgetToken(): void {
@@ -79,6 +93,7 @@ export class Conn {
   }
 
   connect(): void {
+    if (this.mode === 'bt') return this.connectBt();
     clearTimeout(this.timer);
     if (this.ws && this.ws.readyState <= WebSocket.OPEN) return;
     this.set('connecting');
@@ -140,6 +155,61 @@ export class Conn {
     };
   }
 
+  // ---------------------------------------------------------------- Bluetooth (Android app)
+  private btListening = false;
+
+  private connectBt(): void {
+    const bridge = btBridge();
+    if (!bridge || !globalThis.crypto?.subtle) return this.set('offline');
+    if (!this.box) {
+      void Box.create(this.token).then((box) => {
+        this.box = box;
+        this.connectBt();
+      });
+      return;
+    }
+    if (!this.btListening) {
+      this.btListening = true;
+      window.addEventListener('pd-bt', (e) => this.onBt((e as CustomEvent<{ state?: string; data?: string; text?: string }>).detail ?? {}));
+    }
+    // The app may have connected before this page finished loading.
+    this.onBt({ state: bridge.btState() });
+  }
+
+  private onBt(d: { state?: string; data?: string; text?: string }): void {
+    if (d.state) {
+      if (d.state === 'online') {
+        if (this.status !== 'online') {
+          this.set('online');
+          this.onOpen();
+        }
+      } else if (d.state === 'waiting') {
+        this.set('nohost');
+      } else {
+        this.btError = d.text ?? '';
+        this.set('offline');
+      }
+      return;
+    }
+    if (typeof d.data !== 'string' || !this.box) return;
+    const box = this.box;
+    void this.inbox.run(async () => {
+      const text = await box.open(d.data!, 'h2c');
+      if (text == null) return;
+      let msg: ServerMsg;
+      try {
+        msg = JSON.parse(text);
+      } catch {
+        return;
+      }
+      if (msg.t === 'revoked') return this.set('unpaired');
+      this.onMessage(msg);
+    });
+  }
+
+  /** Why Bluetooth isn't working (from the app), for the status line. */
+  btError = '';
+
   private onRelayFrame(data: string, ws: WebSocket): void {
     if (data === 'pong') return;
     if (data.startsWith('{')) {
@@ -189,6 +259,14 @@ export class Conn {
   }
 
   send(msg: ClientMsg): boolean {
+    if (this.mode === 'bt') {
+      const bridge = btBridge();
+      if (!bridge || !this.box || this.status !== 'online') return false;
+      const box = this.box;
+      const text = JSON.stringify(msg);
+      void this.out.run(async () => bridge.btSend(await box.seal(text, 'c2h')));
+      return true;
+    }
     const ws = this.ws;
     if (ws?.readyState !== WebSocket.OPEN || this.status !== 'online') return false;
     const text = JSON.stringify(msg);
@@ -206,7 +284,7 @@ export class Conn {
 
   /** Reconnect right away (e.g. when the phone screen turns back on). */
   kick(): void {
-    if (this.status === 'unpaired') return;
+    if (this.status === 'unpaired' || this.mode === 'bt') return;
     if (!this.ws || this.ws.readyState > WebSocket.OPEN) {
       this.retry = 0;
       this.connect();

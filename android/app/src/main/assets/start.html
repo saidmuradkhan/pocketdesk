@@ -36,6 +36,7 @@
     <button id="retry" class="ghost" hidden>Try again</button>
     <button id="scan">Scan QR code</button>
     <button id="manual" class="ghost">Type the address</button>
+    <button id="bt" class="ghost" hidden>🔵 Connect over Bluetooth</button>
     <form id="form" hidden>
       <input id="addr" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="http://192.168.1.20:7420/#t=…" />
       <button type="submit">Connect</button>
@@ -53,6 +54,11 @@
         $('retry').hidden = !app.hasPairing();
       }
       $('scan').onclick = () => app.scan();
+      // Bluetooth works once the phone is paired (it needs the pairing code from the QR link).
+      if (app && app.hasBluetooth && app.hasBluetooth() && app.hasPairing()) {
+        $('bt').hidden = false;
+        $('bt').onclick = () => app.useBluetooth(true);
+      }
       $('retry').onclick = () => app.reconnect();
       $('manual').onclick = () => {
         $('form').hidden = false;

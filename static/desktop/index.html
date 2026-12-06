@@ -31,6 +31,7 @@
       <div class="seg" role="tablist">
         <button id="tab-lan" role="tab">Same Wi-Fi</button>
         <button id="tab-net" role="tab">Anywhere</button>
+        <button id="tab-bt" role="tab">Bluetooth</button>
       </div>
 
       <div id="pane-lan" class="pane">
@@ -62,6 +63,19 @@
             <button id="relay-save" class="ghost">Save</button>
           </div>
         </details>
+      </div>
+
+      <div id="pane-bt" class="pane" hidden>
+        <p>Connect without Wi-Fi or internet: the Android app talks to this PC over Bluetooth.</p>
+        <ol class="small muted steps">
+          <li>Pair the phone once with a QR code (Same Wi-Fi or Anywhere).</li>
+          <li>Turn on Bluetooth below and on both devices.</li>
+          <li>In the Android app: Settings → <b>Connect over Bluetooth</b>.</li>
+        </ol>
+        <p id="bt-status" class="small muted"></p>
+        <button id="bt-toggle">Turn on Bluetooth</button>
+        <p class="muted small">Messages are end-to-end encrypted with your pairing code. Screen view needs Wi-Fi or Anywhere:
+          Bluetooth is too slow for video. Works with the Android app 0.7 or newer.</p>
       </div>
 
       <button id="regen" class="ghost" title="Disconnects all phones">New pairing code</button>

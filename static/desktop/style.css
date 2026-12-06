@@ -113,3 +113,5 @@ input[type=url] {
 .agent button { flex: none; }
 
 .card.upd { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+
+.steps { margin: 0; padding-left: 18px; align-self: stretch; display: flex; flex-direction: column; gap: 4px; }
