@@ -14,7 +14,7 @@ const dec = new TextDecoder();
 let device = null;
 let rx = null;
 let busy = false;
-let incoming = '';
+let incoming = []; // pieces of the current message, decoded together (UTF-8 may span packets)
 let sending = Promise.resolve();
 
 window.pd = {
@@ -33,7 +33,7 @@ window.pd = {
         onPacket(new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
       });
       await tx.startNotifications();
-      incoming = '';
+      incoming = [];
       pdbt.state('connected');
     } catch {
       // Not found this round, or the connection failed: the PC asks again in a few seconds.
@@ -47,17 +47,19 @@ window.pd = {
 
 function onDisconnect() {
   rx = null;
-  incoming = '';
+  incoming = [];
   pdbt.state('searching');
 }
 
 function onPacket(bytes) {
   if (!bytes.length) return;
-  incoming += dec.decode(bytes.subarray(1));
+  incoming.push(bytes.slice(1));
   if (bytes[0] === 0) {
-    const msg = incoming;
-    incoming = '';
-    pdbt.recv(msg);
+    const all = new Uint8Array(incoming.reduce((n, p) => n + p.length, 0));
+    let o = 0;
+    for (const p of incoming) all.set(p, (o += p.length) - p.length);
+    incoming = [];
+    pdbt.recv(dec.decode(all));
   }
 }
 

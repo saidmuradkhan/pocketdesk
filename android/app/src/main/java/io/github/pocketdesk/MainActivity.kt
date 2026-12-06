@@ -65,6 +65,8 @@ class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("pocketdesk", Context.MODE_PRIVATE) }
     private var ble: BleLink? = null
     private var wantBluetooth = false // waiting for a permission or for Bluetooth to be turned on
+    private var wantPairing = false // …and then pair (first time) instead of connecting
+    private var pair: BlePair? = null
     private var savedUrl: String?
         get() = prefs.getString("url", null)
         set(v) = prefs.edit().putString("url", v).apply()
@@ -102,6 +104,8 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         ble?.stop()
         ble = null
+        pair?.stop()
+        pair = null
         super.onDestroy()
     }
 
@@ -131,12 +135,11 @@ class MainActivity : Activity() {
 
     /** Ask for what's missing (permission, Bluetooth on), then switch. */
     @SuppressLint("MissingPermission") // the permissions are requested just above the calls that need them
-    private fun useBluetooth(on: Boolean) {
+    private fun useBluetooth(on: Boolean, pairFirst: Boolean = false) {
         if (!on) return leaveBluetooth()
-        if (pairingToken() == null) {
-            return showStart("Pair with your computer first: scan the QR code once over Wi-Fi or Anywhere.")
-        }
+        if (!pairFirst && pairingToken() == null) return useBluetooth(true, pairFirst = true)
         wantBluetooth = true
+        wantPairing = pairFirst
         val missing = btPermissions().filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isNotEmpty()) return requestPermissions(missing.toTypedArray(), BT_PERMS)
         val adapter = getSystemService(BluetoothManager::class.java)?.adapter
@@ -147,14 +150,41 @@ class MainActivity : Activity() {
                 .getOrElse { showStart("Turn on Bluetooth, then try again.") }
         }
         wantBluetooth = false
-        enterBluetooth()
+        if (wantPairing) startPairing() else enterBluetooth()
+    }
+
+    // ------------------------------------------------------------ first pairing over Bluetooth
+    private fun startPairing() {
+        pair?.stop()
+        val p = BlePair(this, { ev -> emit("pd-pair", ev) }) { payload -> onPaired(payload) }
+        pair = p
+        p.start()
+    }
+
+    private fun stopPairing() {
+        pair?.stop()
+        pair = null
+    }
+
+    /** The PC sent its pairing code: remember it like a scanned QR link, then connect over Bluetooth. */
+    private fun onPaired(payload: JSONObject) {
+        val token = payload.optString("token")
+        val lan = payload.optString("lan")
+        runOnUiThread {
+            savedUrl = if (lan.startsWith("http") && lan.contains("#t=")) lan else "http://pocketdesk.invalid/#t=$token"
+            // Give the last message to the PC a moment to go out before closing the pairing link.
+            web.postDelayed({
+                stopPairing()
+                enterBluetooth()
+            }, 1500)
+        }
     }
 
     private fun enterBluetooth() {
         val token = pairingToken() ?: return
         prefs.edit().putString("conn", "bt").apply()
         ble?.stop()
-        val link = BleLink(this, token) { ev -> emit("pd-bt", ev) }
+        val link = BleLink(this, BleLink.serviceUuid(token)) { ev -> emit("pd-bt", ev) }
         ble = link
         web.loadUrl("https://$APP_HOST/index.html#t=$token&b=1")
         link.start()
@@ -171,7 +201,7 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, results)
         if (requestCode != BT_PERMS || !wantBluetooth) return
         if (results.isNotEmpty() && results.all { it == PackageManager.PERMISSION_GRANTED }) {
-            useBluetooth(true)
+            useBluetooth(true, wantPairing)
         } else {
             wantBluetooth = false
             Toast.makeText(this, "PocketDesk needs the Nearby devices permission for Bluetooth", Toast.LENGTH_LONG).show()
@@ -402,7 +432,7 @@ class MainActivity : Activity() {
             return
         }
         if (requestCode == BT_ENABLE) {
-            if (wantBluetooth && resultCode == RESULT_OK) useBluetooth(true) else wantBluetooth = false
+            if (wantBluetooth && resultCode == RESULT_OK) useBluetooth(true, wantPairing) else wantBluetooth = false
             return
         }
         if (requestCode == VOICE) {
@@ -556,6 +586,11 @@ class MainActivity : Activity() {
         @JavascriptInterface fun hasBluetooth(): Boolean = hasBluetoothLe()
 
         @JavascriptInterface fun useBluetooth(on: Boolean) = runOnUiThread { this@MainActivity.useBluetooth(on) }
+
+        /** First pairing over Bluetooth (start page); progress arrives as 'pd-pair' events. */
+        @JavascriptInterface fun pairBluetooth() = runOnUiThread { this@MainActivity.useBluetooth(true, pairFirst = true) }
+
+        @JavascriptInterface fun cancelPairBluetooth() = runOnUiThread { stopPairing() }
 
         /** An encrypted message from the page to the PC. */
         @JavascriptInterface fun btSend(payload: String) {

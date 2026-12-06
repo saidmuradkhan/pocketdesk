@@ -34,7 +34,7 @@ import org.json.JSONObject
  * States sent to the page: "waiting" (advertising), "online" (PC connected), "error" (+ text).
  */
 @SuppressLint("MissingPermission") // MainActivity asks for the Bluetooth permissions before start()
-class BleLink(private val ctx: Context, token: String, private val onEvent: (JSONObject) -> Unit) {
+class BleLink(private val ctx: Context, private val service: UUID, private val onEvent: (JSONObject) -> Unit) {
     companion object {
         val RX: UUID = UUID.fromString("b7a1c0de-0001-4d50-8000-706f636b6574") // PC writes
         val TX: UUID = UUID.fromString("b7a1c0de-0002-4d50-8000-706f636b6574") // phone notifies
@@ -48,7 +48,6 @@ class BleLink(private val ctx: Context, token: String, private val onEvent: (JSO
     }
 
     private val manager = ctx.getSystemService(BluetoothManager::class.java)
-    private val service = serviceUuid(token)
     private val main = Handler(Looper.getMainLooper())
     private var server: BluetoothGattServer? = null
     private var tx: BluetoothGattCharacteristic? = null

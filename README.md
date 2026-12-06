@@ -100,8 +100,11 @@ over SMTP: enter the address to send to, a Gmail address and a Google
 Android Keystore. Emails that can't go out (no internet) are sent when the phone is back online. The PC keeps a copy of
 upcoming reminders and shows its own alarm window when it's running.
 
-**Bluetooth.** Pair the phone once with a QR code, then turn on *Bluetooth* in the desktop window (third tab) and choose
-*Connect over Bluetooth* in the Android app's settings (or on its start screen when Wi-Fi isn't reachable). The phone acts
+**Bluetooth.** Works with no Wi-Fi or internet at all, even for the first connection. In the desktop window open the
+*Bluetooth* tab and click *Pair a phone over Bluetooth*; in the Android app tap *No Wi-Fi? Pair over Bluetooth*. Both
+screens show the same 6-digit code (from an ECDH P-256 key exchange); confirm on the PC that they match, and only then
+does the PC send its pairing code, encrypted with the exchanged key. A phone paired by QR code instead can switch with
+*Settings → Connect over Bluetooth*. The phone acts
 as a Bluetooth LE device whose service id is derived from the pairing code, and the PC finds and connects to it with
 Electron's Web Bluetooth, so there is nothing to pair in the system Bluetooth settings. Messages are sealed with the same
 AES-GCM key as Anywhere mode. Over Bluetooth the app shows its own bundled copy of the phone page. Bluetooth LE moves

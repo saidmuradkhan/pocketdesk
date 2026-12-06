@@ -32,7 +32,7 @@
 | 📈 **Stats** | Canlı CPU (tarixçə ilə), RAM, GPU, temperatur, disk, şəbəkə sürəti, batareya və uptime. |
 | 🔁 **Transfer** | PC clipboard-unu telefona köçür, telefondan mətni PC clipboard-una göndər (və ya birbaşa yazdır), şəkil/faylları PC-yə yüklə, PC-nin paylaşdığı faylları yüklə. |
 | 🌍 **Hər yerdən** | İstəsən, kompüteri mobil internetdən və ya başqa şəhərdən relay vasitəsilə idarə et. Mesajlar uçdan-uca şifrələnir, relay onları oxuya bilmir. |
-| 🔵 **Bluetooth** | Wi-Fi və internet yoxdursa, Android app PC ilə Bluetooth LE üzərindən danışır: deck, touchpad, panel, göstəricilər, clipboard və kiçik fayllar (ekran görüntüsü üçün Wi-Fi və ya Anywhere lazımdır). Pairing kodu ilə uçdan-uca şifrələnir. |
+| 🔵 **Bluetooth** | Wi-Fi və internet yoxdursa, Android app PC ilə Bluetooth LE üzərindən danışır: deck, touchpad, panel, göstəricilər, clipboard və kiçik fayllar (ekran görüntüsü üçün Wi-Fi və ya Anywhere lazımdır). Pairing kodu ilə uçdan-uca şifrələnir. İlk qoşulma da Bluetooth ilə olur: hər iki ekranda eyni 6 rəqəmli kod çıxır, PC-də təsdiqləyirsən. |
 | 🔒 **Məxfi** | Wi-Fi-da heç nə şəbəkəndən çıxmır. Hesab, izləmə yoxdur. Hər telefon QR koddakı gizli açarla qoşulur. |
 
 ## Başlamaq

@@ -44,6 +44,7 @@ import { haEntities, sanitizePanel } from './panel';
 import { RemoteLink } from './remote';
 import { PcAlarms } from './alarms';
 import { BtLink } from './btlink';
+import { BtPairing } from './btpair';
 import { ScreenShare } from './screen';
 import { Updater } from './updater';
 import { LocalServer, type ApiRequest } from './server';
@@ -64,6 +65,7 @@ let scr: ScreenShare;
 let updater: Updater;
 let alarms: PcAlarms;
 let bt: BtLink;
+let btPair: BtPairing;
 const hooks = new HookStore();
 let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -139,7 +141,7 @@ async function desktopState() {
     received: recentReceived.map((p) => path.basename(p)),
     shared: server.sharedList(),
     screen: { enabled: cfg.screenShare, viewing: scr.active },
-    bluetooth: { enabled: cfg.bluetooth, status: bt.status, clients: bt.clientCount },
+    bluetooth: { enabled: cfg.bluetooth, status: bt.status, clients: bt.clientCount, pair: btPair.state },
     version: app.getVersion(),
     update: updater.state,
     accessibilityNeeded: process.platform === 'darwin' && !systemPreferences.isTrustedAccessibilityClient(false),
@@ -610,6 +612,11 @@ function registerIpc(): void {
     startBluetooth();
     await pushState();
   });
+  ipcMain.handle('bt-pair', async (_e, action: unknown) => {
+    if (action === 'start') await btPair.start().catch((e) => console.error('[bt-pair]', e));
+    else if (action === 'confirm') await btPair.confirm();
+    else btPair.cancel();
+  });
   ipcMain.handle('update-check', () => updater.check());
   ipcMain.handle('update-install', () => updater.install());
   ipcMain.handle('stop-screen', () => scr.stop(undefined, 'Stopped on the PC'));
@@ -651,6 +658,20 @@ app.whenReady().then(async () => {
   scr = new ScreenShare(ROOT, path.join(__dirname, '..', 'preload'));
   updater = new Updater();
   bt = new BtLink(ROOT, path.join(__dirname, '..', 'preload'));
+  btPair = new BtPairing(ROOT, path.join(__dirname, '..', 'preload'), () => ({
+    token: cfg.token,
+    lan: pairingUrl().url,
+    relay: cfg.remote ? remoteUrl() : '',
+    host: os.hostname(),
+  }));
+  btPair.on('change', () => void pushState());
+  // A phone just got the pairing code over Bluetooth: start the normal Bluetooth connection.
+  btPair.on('paired', () => {
+    cfg.bluetooth = true;
+    saveConfig(cfg);
+    startBluetooth();
+    void pushState();
+  });
   alarms = new PcAlarms(ROOT, path.join(__dirname, '..', 'preload'), (items) => {
     cfg.reminders = items;
     saveConfig(cfg);

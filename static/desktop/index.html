@@ -67,11 +67,18 @@
 
       <div id="pane-bt" class="pane" hidden>
         <p>Connect without Wi-Fi or internet: the Android app talks to this PC over Bluetooth.</p>
-        <ol class="small muted steps">
-          <li>Pair the phone once with a QR code (Same Wi-Fi or Anywhere).</li>
-          <li>Turn on Bluetooth below and on both devices.</li>
-          <li>In the Android app: Settings → <b>Connect over Bluetooth</b>.</li>
-        </ol>
+        <div id="bt-pair-box" class="bt-pair">
+          <p class="step">New phone, no Wi-Fi?</p>
+          <button id="bt-pair-start">Pair a phone over Bluetooth</button>
+          <p id="bt-pair-text" class="small muted">On the phone: open the PocketDesk app and tap <b>Pair over Bluetooth</b>.</p>
+          <div id="bt-pair-code" class="pair-code" hidden></div>
+          <div class="row" id="bt-pair-actions" hidden>
+            <button id="bt-pair-cancel" class="ghost">Cancel</button>
+            <button id="bt-pair-ok">Codes match — pair</button>
+          </div>
+        </div>
+        <p class="small muted">Already paired (QR or Bluetooth)? Keep Bluetooth on, then in the app choose
+          Settings → <b>Connect over Bluetooth</b>.</p>
         <p id="bt-status" class="small muted"></p>
         <button id="bt-toggle">Turn on Bluetooth</button>
         <p class="muted small">Messages are end-to-end encrypted with your pairing code. Screen view needs Wi-Fi or Anywhere:

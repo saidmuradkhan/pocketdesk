@@ -57,6 +57,7 @@ function render(s) {
   renderUpdate(s);
   renderRemote(s.remote);
   renderBluetooth(s.bluetooth);
+  renderPairing(s.bluetooth.pair);
   renderIntegrations(s.integrations);
 
   const rec = $('received');
@@ -155,6 +156,28 @@ function renderBluetooth(b) {
   st.className = 'small ' + (b.status === 'connected' ? 'ok' : 'muted');
 }
 $('bt-toggle').onclick = () => api.setBluetooth($('bt-toggle').textContent.startsWith('Turn on'));
+
+function renderPairing(p) {
+  const busy = p.status === 'searching' || p.status === 'code' || p.status === 'sending';
+  $('bt-pair-start').hidden = busy;
+  $('bt-pair-start').textContent = p.status === 'done' || p.status === 'error' ? 'Pair another phone' : 'Pair a phone over Bluetooth';
+  $('bt-pair-code').hidden = p.status !== 'code';
+  $('bt-pair-code').textContent = p.code ? p.code.slice(0, 3) + ' ' + p.code.slice(3) : '';
+  $('bt-pair-actions').hidden = !busy;
+  $('bt-pair-ok').hidden = p.status !== 'code';
+  $('bt-pair-text').innerHTML =
+    {
+      searching: 'Looking for the phone… In the PocketDesk app tap <b>Pair over Bluetooth</b>.',
+      code: 'Does <b>' + esc(p.phone) + '</b> show the same code?',
+      sending: 'Pairing…',
+      done: '✓ Paired. The phone is now connecting over Bluetooth.',
+      error: esc(p.error),
+    }[p.status] ?? 'On the phone: open the PocketDesk app and tap <b>Pair over Bluetooth</b>.';
+}
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+$('bt-pair-start').onclick = () => api.btPair('start');
+$('bt-pair-cancel').onclick = () => api.btPair('cancel');
+$('bt-pair-ok').onclick = () => api.btPair('confirm');
 
 // ---- integrations
 let lastPushUrl = '';

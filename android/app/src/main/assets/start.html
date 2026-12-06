@@ -25,6 +25,9 @@
       form { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 320px; }
       input { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
       a { color: #93c5fd; }
+      .pairbox { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; max-width: 320px;
+        border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+      .code { font: 700 40px/1.1 ui-monospace, monospace; letter-spacing: 5px; color: var(--accent); }
       [hidden] { display: none !important; }
     </style>
   </head>
@@ -37,6 +40,12 @@
     <button id="scan">Scan QR code</button>
     <button id="manual" class="ghost">Type the address</button>
     <button id="bt" class="ghost" hidden>🔵 Connect over Bluetooth</button>
+    <button id="btpair" class="ghost" hidden>🔵 No Wi-Fi? Pair over Bluetooth</button>
+    <div id="pairbox" class="pairbox" hidden>
+      <p id="pairtext">Waiting for the computer…</p>
+      <div id="paircode" class="code" hidden></div>
+      <button id="paircancel" class="ghost">Cancel</button>
+    </div>
     <form id="form" hidden>
       <input id="addr" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="http://192.168.1.20:7420/#t=…" />
       <button type="submit">Connect</button>
@@ -54,10 +63,43 @@
         $('retry').hidden = !app.hasPairing();
       }
       $('scan').onclick = () => app.scan();
-      // Bluetooth works once the phone is paired (it needs the pairing code from the QR link).
-      if (app && app.hasBluetooth && app.hasBluetooth() && app.hasPairing()) {
-        $('bt').hidden = false;
-        $('bt').onclick = () => app.useBluetooth(true);
+      // Bluetooth: connect if this phone is already paired, or pair over Bluetooth (no Wi-Fi needed).
+      if (app && app.hasBluetooth && app.hasBluetooth()) {
+        if (app.hasPairing()) {
+          $('bt').hidden = false;
+          $('bt').onclick = () => app.useBluetooth(true);
+        }
+        $('btpair').hidden = false;
+        $('btpair').onclick = () => {
+          $('pairbox').hidden = false;
+          $('btpair').hidden = true;
+          $('pairtext').innerHTML = 'Starting Bluetooth…';
+          app.pairBluetooth();
+        };
+        $('paircancel').onclick = () => {
+          app.cancelPairBluetooth();
+          $('pairbox').hidden = true;
+          $('paircode').hidden = true;
+          $('btpair').hidden = false;
+        };
+        window.addEventListener('pd-pair', (e) => {
+          const d = e.detail || {};
+          if (d.code) {
+            $('paircode').textContent = d.code.slice(0, 3) + ' ' + d.code.slice(3);
+            $('paircode').hidden = false;
+            $('pairtext').textContent = 'Check that the computer shows the same code, then confirm on the computer.';
+          } else if (d.paired) {
+            $('paircode').hidden = true;
+            $('pairtext').textContent = '✓ Paired' + (d.host ? ' with ' + d.host : '') + '. Connecting…';
+          } else if (d.state === 'waiting') {
+            $('pairtext').innerHTML = 'Waiting for the computer… In PocketDesk on the PC open the <b>Bluetooth</b> tab and click <b>Pair a phone over Bluetooth</b>.';
+          } else if (d.state === 'online') {
+            $('pairtext').textContent = 'Computer found…';
+          } else if (d.state === 'error') {
+            $('pairtext').textContent = d.text || 'Bluetooth pairing failed';
+            $('paircode').hidden = true;
+          }
+        });
       }
       $('retry').onclick = () => app.reconnect();
       $('manual').onclick = () => {
